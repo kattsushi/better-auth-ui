@@ -3,6 +3,7 @@
   "compilerOptions": {
     "exactOptionalPropertyTypes": true,
     "noEmit": true,
+    "paths": { "@/*": ["./src/*"] },
     "allowImportingTsExtensions": true,
     "customConditions": [],
     "types": ["vite/client", "node"]

@@ -2,18 +2,25 @@ import { SignInEmail } from "@better-auth-ui/effect-ui"
 import { BrowserHost } from "@effect/ui/html"
 import type { Meta, StoryObj } from "@storybook/html-vite"
 import { Effect, Fiber, Layer } from "effect"
-import { SignIn as SignInComponent } from "./sign-in"
+import { Auth as AuthComponent } from "./components/auth/auth"
+import { SignIn as SignInComponent } from "./components/auth/sign-in"
 import "./styles.css"
-import "./sign-in.css"
+import "./components/auth/sign-in.css"
 
-type Args = { outcome: "accept" | "reject" | "pending" }
+type Args = {
+  outcome: "accept" | "reject" | "pending"
+  variant: "sign-in" | "auth"
+  rememberMe: boolean
+}
 
-function render({ outcome }: Args) {
-  const canvas = document.createElement("div")
+function render({ outcome, variant, rememberMe }: Args) {
+  const canvas = document.createElement("main")
   canvas.className =
-    "mx-auto flex min-h-96 max-w-sm flex-col justify-center gap-4"
+    "flex min-h-screen w-full items-center justify-center bg-background p-6 text-foreground"
   const host = document.createElement("div")
+  host.className = "contents"
   const result = document.createElement("p")
+  result.className = "sr-only"
   result.setAttribute("role", "status")
   canvas.append(host, result)
 
@@ -25,16 +32,17 @@ function render({ outcome }: Args) {
         : { _tag: "Accepted" as const }
     )
   })
-  const fiber = Effect.runFork(
-    Layer.launch(
-      BrowserHost.mount(SignInComponent, { previewLayout: true }, host, {
-        onEmit: () => {
-          result.textContent =
-            "Example response accepted. No session was created."
-        }
-      }).pipe(Layer.provide(fixture))
-    )
-  )
+  const props = { previewLayout: true, rememberMe }
+  const options = {
+    onEmit: () => {
+      result.textContent = "Example response accepted. No session was created."
+    }
+  }
+  const app =
+    variant === "auth"
+      ? BrowserHost.mount(AuthComponent, props, host, options)
+      : BrowserHost.mount(SignInComponent, props, host, options)
+  const fiber = Effect.runFork(Layer.launch(app.pipe(Layer.provide(fixture))))
   const observer = new MutationObserver(() => {
     if (canvas.isConnected) return
     observer.disconnect()
@@ -45,16 +53,20 @@ function render({ outcome }: Args) {
 }
 
 const meta = {
-  title: "Effect UI Kit/Authentication",
+  id: "effect-ui-kit-authentication",
+  title: "Effect UI Kit/Components/Authentication",
   render,
-  args: { outcome: "reject" },
+  args: { outcome: "reject", variant: "sign-in", rememberMe: false },
   argTypes: {
+    variant: { control: false },
     outcome: {
       control: "inline-radio",
       options: ["reject", "pending", "accept"]
     }
-  }
+  },
+  parameters: { layout: "fullscreen" }
 } satisfies Meta<Args>
 
 export default meta
+export const Auth: StoryObj<Args> = { args: { variant: "auth" } }
 export const SignIn: StoryObj<Args> = {}

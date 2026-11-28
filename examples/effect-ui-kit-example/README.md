@@ -2,6 +2,10 @@
 
 Run `bun nx run effect-ui-kit-example:dev` and open [Sign In](http://127.0.0.1:3100/auth/sign-in). The default Node 26 runtime starts a fresh in-memory SQLite database and seeds the synthetic account from `server/example.ts`. Restarting drops it. No Neon or provider is contacted.
 
+## Installed components
+
+The application mounts `src/components/auth/auth.ts`, which composes the installed Sign In. Both the application and Storybook use files installed by the shadcn CLI. Run `bun run registry:install` here after changing the canonical files under `registry/`. The Auth item pulls in Sign In, which installs Button, Card, Checkbox, Field, Input, Separator, the class helper, and editable Nova CSS from this registry. `src/styles.css` imports the installed semantic token mappings and palette. Set `data-mode` on the document root to select light or dark independently of the palette.
+
 ## Inspect the synthetic example
 
 The normal `dev` command displays Effect UI DevTools when using the disposable fixture. It is also available explicitly via `bun nx run effect-ui-kit-example:dev:inspect`. To start fixture development without the inspector, run `node server/run.ts --dev --no-inspect` from this directory. The loopback MCP endpoint is `http://127.0.0.1:4781/mcp`. Dispatch is disabled; the inspector refuses Neon mode. Run `CHROMIUM_PATH=/usr/bin/chromium node scripts/check-inspector.ts` from this directory to check the transition without printing Model payloads. Skip `CHROMIUM_PATH` to use Playwright's installed Chromium.

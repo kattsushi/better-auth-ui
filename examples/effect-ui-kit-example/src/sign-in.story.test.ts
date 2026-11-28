@@ -2,7 +2,7 @@ import { Story } from "@effect/ui/testing"
 import { SignInEmail } from "@better-auth-ui/effect-ui"
 import { Effect, Redacted } from "effect"
 import { expect, it } from "vitest"
-import { SignIn, SignInEvent, SignInMessage } from "./sign-in"
+import { SignIn, SignInEvent, SignInMessage } from "./components/auth/sign-in"
 
 const submit = (email: string, password: string) =>
   SignInMessage.Submitted({

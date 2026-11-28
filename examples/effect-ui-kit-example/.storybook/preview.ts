@@ -23,17 +23,15 @@ const preview: Preview = {
       const mode: unknown = context.globals["mode"]
       const root = document.documentElement
       if (mode === "light" || mode === "dark") {
-        root.classList.toggle("dark", mode === "dark")
-        root.dataset["theme"] = mode
+        root.dataset["mode"] = mode
       } else if (
         window.parent === window ||
         document.referrer.includes("/storybook/")
       ) {
-        root.classList.toggle(
-          "dark",
-          window.matchMedia("(prefers-color-scheme: dark)").matches
-        )
-        delete root.dataset["theme"]
+        root.dataset["mode"] = window.matchMedia("(prefers-color-scheme: dark)")
+          .matches
+          ? "dark"
+          : "light"
       }
       return story()
     }

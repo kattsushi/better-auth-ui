@@ -2,21 +2,21 @@ import { signInEmailLayer } from "@better-auth-ui/effect-ui"
 import { BrowserHost } from "@effect/ui/html"
 import { createAuthClient } from "better-auth/client"
 import { Effect, Layer } from "effect"
-import { SignIn } from "./sign-in"
+import { Auth } from "./components/auth/auth"
 import "./styles.css"
-import "./sign-in.css"
+import "./components/auth/sign-in.css"
 
 function start() {
   const root = document.querySelector<HTMLElement>("#app")
   if (!root) throw new Error("Missing application root")
   const dark = window.matchMedia("(prefers-color-scheme: dark)")
   const syncTheme = () => {
-    document.documentElement.classList.toggle("dark", dark.matches)
+    document.documentElement.dataset["mode"] = dark.matches ? "dark" : "light"
   }
   syncTheme()
   dark.addEventListener("change", syncTheme)
   const client = createAuthClient()
-  const app = BrowserHost.mount(SignIn, {}, root, {
+  const app = BrowserHost.mount(Auth, { rememberMe: true }, root, {
     onEmit: () => {
       window.location.assign("/settings/account")
     }

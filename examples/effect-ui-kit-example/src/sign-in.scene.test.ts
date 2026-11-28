@@ -3,7 +3,7 @@ import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing"
 import { Locator } from "@effect/ui/testing"
 import { Effect } from "effect"
 import { expect, it } from "vitest"
-import { SignIn, SignInMessage } from "./sign-in"
+import { SignIn, SignInMessage } from "./components/auth/sign-in"
 
 const email = HtmlLocator.label("Email")
 const password = HtmlLocator.label("Password", { exact: true })

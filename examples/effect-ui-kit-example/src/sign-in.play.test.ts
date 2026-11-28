@@ -3,7 +3,7 @@ import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing"
 import { Locator, TestHost } from "@effect/ui/testing"
 import { Effect, Layer, Redacted } from "effect"
 import { expect, it } from "vitest"
-import { SignIn } from "./sign-in"
+import { SignIn } from "./components/auth/sign-in"
 
 it("runs the shared component and its fields with an in-memory command layer", () => {
   const attempts: boolean[] = []

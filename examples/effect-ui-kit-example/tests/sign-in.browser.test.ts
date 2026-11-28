@@ -28,6 +28,12 @@ it("denies anonymous and invalid credentials, then persists the authenticated se
       const email = page.getByLabel("Email", { exact: true })
       const password = page.getByLabel("Password", { exact: true })
       const submit = page.getByRole("button", { name: "Sign In", exact: true })
+      await page
+        .locator('[data-slot="input-group-addon"]')
+        .click({ position: { x: 1, y: 1 } })
+      expect(
+        await password.evaluate((field) => field === document.activeElement)
+      ).toBe(true)
       await submit.click()
       expect(
         await email.evaluate((field) => field === document.activeElement)
@@ -98,3 +104,33 @@ it("denies anonymous and invalid credentials, then persists the authenticated se
     await example.close()
   }
 }, 30_000)
+
+it("matches the Nova mobile gutter and applies dark mode on the real route", async () => {
+  const example = await startExample({ port: 0, database: "fixture" })
+  try {
+    const executablePath = process.env["CHROMIUM_PATH"]
+    const browser = await chromium.launch(
+      executablePath ? { executablePath } : {}
+    )
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 375, height: 812 },
+        colorScheme: "dark"
+      })
+      await page.goto(new URL("/auth/sign-in", example.origin).href)
+      const card = page.locator('[data-slot="card"]')
+      await card.waitFor()
+      expect(
+        await card.evaluate((element) => ({
+          width: element.getBoundingClientRect().width,
+          background: getComputedStyle(element).backgroundColor,
+          mode: document.documentElement.dataset["mode"]
+        }))
+      ).toEqual({ width: 327, background: "oklch(0.205 0 0)", mode: "dark" })
+    } finally {
+      await browser.close()
+    }
+  } finally {
+    await example.close()
+  }
+})

@@ -61,6 +61,9 @@ const browser = await chromium.launch(
     : {}
 )
 try {
+  const existingSessions = new Set(
+    rows(await call("list_sessions")).map((row) => row["session"])
+  )
   const page = await browser.newPage()
   const connected = page.waitForEvent("websocket", {
     predicate: (socket) => socket.url().startsWith("ws://127.0.0.1:4781/"),
@@ -77,7 +80,10 @@ try {
   await page.getByLabel("Email", { exact: true }).fill(email)
   await page.getByLabel("Password", { exact: true }).fill(password)
   const browsers = rows(await call("list_sessions")).filter(
-    (row) => row["connected"] === true && row["host"] === "browser"
+    (row) =>
+      row["connected"] === true &&
+      row["host"] === "browser" &&
+      !existingSessions.has(row["session"])
   )
   assert.equal(browsers.length, 1)
   const session = browsers[0]?.["session"]
