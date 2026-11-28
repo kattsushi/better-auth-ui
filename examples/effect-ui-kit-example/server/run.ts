@@ -1,4 +1,5 @@
 import { fixtureContinuationMeta } from "../src/auth-redirect.ts"
+import { verifyEmailLinkPath } from "../src/verify-email-link-route.ts"
 import { hostname, startExample } from "./example.ts"
 
 const dev = process.argv.includes("--dev")
@@ -27,21 +28,40 @@ if (dev) {
     const { createServer } = await import("vite")
     const frontend = await createServer({
       mode: inspect ? "inspect" : "development",
-      plugins:
-        database === "fixture"
-          ? [
-              {
-                name: "effect-ui-fixture-continuation",
-                transformIndexHtml: () => [
-                  {
-                    tag: "meta",
-                    attrs: fixtureContinuationMeta,
-                    injectTo: "head"
-                  }
-                ]
+      plugins: [
+        {
+          name: "effect-ui-direct-verification-page",
+          configureServer(server) {
+            // This page is direct-fixture only. Do not send it through the proxy.
+            server.middlewares.use((request, response, next) => {
+              const path = request.url?.split("?", 1)[0]
+              if (
+                path !== verifyEmailLinkPath &&
+                path !== `${verifyEmailLinkPath}/`
+              ) {
+                next()
+                return
               }
-            ]
-          : [],
+              response
+                .writeHead(404, {
+                  "Cache-Control": "no-store",
+                  "Referrer-Policy": "no-referrer"
+                })
+                .end()
+            })
+          }
+        },
+        database === "fixture" && {
+          name: "effect-ui-fixture-continuation",
+          transformIndexHtml: () => [
+            {
+              tag: "meta",
+              attrs: fixtureContinuationMeta,
+              injectTo: "head"
+            }
+          ]
+        }
+      ],
       server: {
         host: hostname,
         port,

@@ -1,4 +1,5 @@
 import {
+  sendVerificationEmailLayer,
   sendVerificationOtpLayer,
   sessionStatusLayer,
   signInEmailLayer,
@@ -20,7 +21,12 @@ import { Auth } from "./components/auth/auth"
 import { AuthRedirect } from "./components/auth/auth-redirect"
 import { SignOut } from "./components/auth/sign-out"
 import { SignUp } from "./components/auth/sign-up"
+import { VerifyEmailLink } from "./components/auth/verify-email-link"
 import { VerifyEmailOtp } from "./components/auth/verify-email-otp"
+import {
+  readVerifyEmailLinkStatus,
+  verifyEmailLinkPath
+} from "./verify-email-link-route"
 import "./styles.css"
 import "./components/auth/sign-in.css"
 
@@ -35,6 +41,17 @@ function start() {
   dark.addEventListener("change", syncTheme)
   const client = createAuthClient()
   const url = new URL(window.location.href)
+  if (url.pathname === verifyEmailLinkPath) {
+    const status = readVerifyEmailLinkStatus(document.head)
+    if (!status || url.search || url.hash) return
+    document.title = "Verify Email · Effect UI Kit Example"
+    root.className = "grid min-h-svh place-items-center px-4"
+    const app = BrowserHost.mount(VerifyEmailLink, { status }, root).pipe(
+      Layer.provide(sendVerificationEmailLayer(client))
+    )
+    Effect.runFork(Layer.launch(app))
+    return
+  }
   if (url.pathname === authRedirectPath) {
     document.title = "Auth Redirect · Effect UI Kit Example"
     root.className = "grid min-h-svh place-items-center"

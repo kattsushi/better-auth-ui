@@ -55,15 +55,17 @@ support passwordless sign-in, password recovery, or email changes.
 Link verification is a separate, test-only path. It requires a direct SQLite
 `startExample` instance with no `publicOrigin` override and an explicit private
 `captureVerificationLink` callback. The ordinary dev server and Neon do not
-expose it. The checkout app does not mount the standalone link view, and
-there is no mail transport, capture endpoint, or implicit send. Tests request a
-link with `POST /api/auth/send-verification-email` using the current account's
-email. The captured `GET /api/auth/verify-email`
+expose it. In a direct opt-in instance, an unverified, signed-in account can
+open **Verify email by link** from Account. The fixed `/auth/verify-email-link`
+page reads fresh server status and sends only when **Send Link** is activated.
+There is no mail transport, capture endpoint, or implicit send. The captured
+`GET /api/auth/verify-email`
 link expires after five minutes, is superseded by a resend from the same
 session, and works only in the initiating, still-signed-in session. Better Auth
 validates the link and verifies the address without replacing the session or
-redirecting. The test must keep the captured URL private; the HTTP acknowledgement
-contains no delivery data.
+redirecting. Return manually to `/auth/verify-email-link` for verified status.
+The test must keep the captured URL private; the HTTP acknowledgement contains
+no delivery data.
 
 The link fixture test refuses to start if `DEBUG`, `DEBUG_FILE`, `PWDEBUG`,
 `PWDEBUGIMPL`, `NODE_DEBUG`, or `NODE_DEBUG_NATIVE` is nonempty. It also checks

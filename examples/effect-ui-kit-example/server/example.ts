@@ -8,6 +8,11 @@ import { once } from "node:events"
 import { readFile } from "node:fs/promises"
 import { DatabaseSync } from "node:sqlite"
 import { fixtureContinuationMeta } from "../src/auth-redirect.ts"
+import {
+  verifyEmailLinkPath,
+  verifyEmailLinkStatusMeta,
+  type VerifyEmailLinkStatus
+} from "../src/verify-email-link-route.ts"
 import { openNeon } from "./database.ts"
 import {
   type CaptureVerificationLink,
@@ -112,6 +117,9 @@ async function setupAuth(
   }
 }
 
+const readIndex = () =>
+  readFile(new URL("../dist/index.html", import.meta.url), "utf8")
+
 async function assets(path: string, fixtureMode: boolean) {
   if (
     path === signInPath ||
@@ -121,10 +129,7 @@ async function assets(path: string, fixtureMode: boolean) {
         path === "/auth/sign-up" ||
         path === "/auth/verify-email"))
   ) {
-    let html = await readFile(
-      new URL("../dist/index.html", import.meta.url),
-      "utf8"
-    )
+    let html = await readIndex()
     if (fixtureMode) {
       const { name, content } = fixtureContinuationMeta
       const marker = `<meta name="${name}" content="${content}">`
@@ -195,6 +200,34 @@ export async function startExample(options: {
       options.captureVerificationOtp,
       link
     )
+    const verificationPage = async (request: Request) => {
+      // Read live provider state; never use its cookie cache or refresh the session.
+      const session = await auth.api
+        .getSession({
+          headers: request.headers,
+          query: { disableCookieCache: true, disableRefresh: true }
+        })
+        .catch(() => null)
+      const verified: unknown =
+        session?.session.userId === session?.user.id
+          ? session?.user.emailVerified
+          : undefined
+      const status: VerifyEmailLinkStatus =
+        typeof verified !== "boolean"
+          ? "unavailable"
+          : verified
+            ? "verified"
+            : "unverified"
+      const marker = `<meta name="${verifyEmailLinkStatusMeta}" content="${status}">`
+      const html = (await readIndex()).replace("</head>", `${marker}</head>`)
+      return new Response(html, {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "no-referrer"
+        }
+      })
+    }
     const dispatch = async (request: Request, path: string) => {
       if (fixtureMode && request.method === "POST") {
         if (path === `/api/auth${sendVerificationPath}`) {
@@ -243,8 +276,12 @@ export async function startExample(options: {
           fixtureMode && !session.user.emailVerified
             ? '<a href="/auth/verify-email">Verify email</a>'
             : ""
+        const directLink =
+          link && !session.user.emailVerified
+            ? `<a href="${verifyEmailLinkPath}">Verify email by link</a>`
+            : ""
         return new Response(
-          `<!doctype html><html lang="en"><meta charset="utf-8"><title>Account</title><h1>Account</h1>${signOutLink}${verificationLink}</html>`,
+          `<!doctype html><html lang="en"><meta charset="utf-8"><title>Account</title><h1>Account</h1>${signOutLink}${verificationLink}${directLink}</html>`,
           {
             headers: { ...headers, "Content-Type": "text/html; charset=utf-8" }
           }
@@ -262,6 +299,24 @@ export async function startExample(options: {
     handle = (request) => {
       const url = new URL(request.url)
       const path = url.pathname
+      if (path === verifyEmailLinkPath) {
+        if (
+          link &&
+          request.method === "GET" &&
+          url.origin === origin &&
+          !url.search
+        )
+          return link.serialize(() => verificationPage(request))
+        return Promise.resolve(
+          new Response(null, {
+            status: 404,
+            headers: {
+              "Cache-Control": "no-store",
+              "Referrer-Policy": "no-referrer"
+            }
+          })
+        )
+      }
       if (link?.matches(path)) {
         return link.handle(request, url, {
           send: (headers, email) =>
