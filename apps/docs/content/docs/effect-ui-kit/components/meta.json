@@ -7,6 +7,7 @@
     "auth/sign-in",
     "auth/sign-out",
     "auth/auth-redirect",
-    "auth/sign-up"
+    "auth/sign-up",
+    "auth/verify-email-otp"
   ]
 }

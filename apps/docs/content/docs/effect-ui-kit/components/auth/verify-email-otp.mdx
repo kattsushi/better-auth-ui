@@ -1,0 +1,139 @@
+---
+title: <VerifyEmailOtp />
+description: Verify the current signed-in account's email without starting a new session.
+---
+
+## Preview
+
+These previews mount the installed view with simulated commands. They send no email, make no authentication requests, and do not navigate. You can try the flow in **Ready** with any six synthetic digits. Do not enter a real verification code.
+
+### Ready
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-otp--ready"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email OTP ready"
+  height={370}
+/>
+
+### Sending
+
+The request stays pending. All actions are disabled until it settles.
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-otp--sending"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email OTP sending"
+  height={370}
+/>
+
+### Enter a code
+
+The request was acknowledged. That means the service accepted the request, not that mail was delivered.
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-otp--code-entry"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email OTP code entry"
+  height={370}
+/>
+
+### Unconfirmed
+
+The view shows a generic error and stays put. It does not automatically retry a confirmation that may already have consumed the code.
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-otp--unconfirmed"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email OTP unconfirmed"
+  height={370}
+/>
+
+### Verified
+
+The view locks the form and emits `Verified` with no payload. The preview shows the event without navigating.
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-otp--verified"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email OTP verified"
+  height={370}
+/>
+
+## Installation
+
+Supply the **private** `@better-auth-ui/effect-ui` SDK locally first. The registry adds the view, Nova theme, Card, Input, Button, and the shared class helper; it does not install the SDK.
+
+Generate the local registry from `examples/effect-ui-kit-example`:
+
+```bash
+node scripts/build-registry.ts --local "$PWD/.test-output/registry"
+```
+
+In the consumer, set `REGISTRY_ITEM` to the absolute path of the generated `verify-email-otp.json` and run the pinned CLI:
+
+<Tabs items={["npm", "pnpm", "yarn", "bun"]}>
+<Tab value="npm">
+
+```bash
+npx shadcn@4.19.0 add "$REGISTRY_ITEM"
+```
+
+</Tab>
+<Tab value="pnpm">
+
+```bash
+pnpm dlx shadcn@4.19.0 add "$REGISTRY_ITEM"
+```
+
+</Tab>
+<Tab value="yarn">
+
+```bash
+yarn dlx shadcn@4.19.0 add "$REGISTRY_ITEM"
+```
+
+</Tab>
+<Tab value="bun">
+
+```bash
+bunx shadcn@4.19.0 add "$REGISTRY_ITEM"
+```
+
+</Tab>
+</Tabs>
+
+## Usage
+
+Mount `VerifyEmailOtp` with `{}` and supply the [SendVerificationOtp](/docs/effect-ui/commands/auth/send-verification-otp) and [VerifyEmailOtp](/docs/effect-ui/commands/auth/verify-email-otp) Layers. No address or code is passed as a prop. The address comes from the authenticated session, and the code stays in the input until submit.
+
+```ts
+import {
+  sendVerificationOtpLayer,
+  verifyEmailOtpLayer
+} from "@better-auth-ui/effect-ui"
+import { BrowserHost } from "@effect/ui/html"
+import { createAuthClient } from "better-auth/client"
+import { emailOTPClient } from "better-auth/client/plugins"
+import { Effect, Fiber, Layer } from "effect"
+import { VerifyEmailOtp } from "@/components/auth/verify-email-otp"
+
+export function mountVerification(root: HTMLElement, onVerified: () => void) {
+  const client = createAuthClient({ plugins: [emailOTPClient()] })
+  const commands = Layer.merge(
+    sendVerificationOtpLayer(client),
+    verifyEmailOtpLayer(client)
+  )
+  const app = BrowserHost.mount(VerifyEmailOtp, {}, root, {
+    onEmit: onVerified
+  }).pipe(Layer.provide(commands))
+  const fiber = Effect.runFork(Layer.launch(app))
+  return () => Effect.runFork(Fiber.interrupt(fiber))
+}
+```
+
+Call the returned cleanup on unmount. The example serves this route only with its disposable SQLite fixture. Account remains independently protected. Signup does not automatically send a code; verification does not create a new session. Passwordless sign-in, recovery, and email changes are separate flows.
+
+## Nova comparison
+
+The reference mounts Nova's OTP verification override with a mock client, not its link-based Verify Email story or its passwordless OTP form. Both views have a request stage and a code-entry stage, but they are not visually identical. Nova collects or restores the target address, shows six slots, auto-submits a complete code, and throttles the resend control with a countdown. Effect uses the current signed-in account, a single labelled numeric input, and explicit confirmation. The comparison does not exercise real delivery or a hosted auth service.
