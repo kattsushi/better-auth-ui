@@ -1,5 +1,5 @@
 {
   "title": "Components",
   "icon": "Box",
-  "pages": ["---Auth---", "auth/auth", "auth/sign-in"]
+  "pages": ["---Auth---", "auth/auth", "auth/sign-in", "auth/sign-out"]
 }
