@@ -25,6 +25,15 @@ import {
   sendVerificationPath,
   verifyEmailPath
 } from "./fixture-email-verification.ts"
+import {
+  type CapturePasswordRecoveryOtp,
+  fixturePasswordlessRecoveryEmail,
+  fixtureRecoveryApiError,
+  fixtureRecoveryEligibility,
+  handleFixtureRecovery,
+  isRecoveryPath,
+  prepareRecoveryEligibility
+} from "./fixture-password-recovery.ts"
 
 export const fixture = {
   name: "Example account",
@@ -40,12 +49,14 @@ const accountPath = "/settings/account"
 const signUpPath = "/sign-up/email"
 const signOutAuthPath = "/api/auth/sign-out"
 const sessionPath = "/api/auth/get-session"
+const authCookiePrefix = "better-auth-effect-example"
 
 async function setupAuth(
   database: "fixture" | "neon",
   origin: string,
   captureVerificationOtp?: CaptureVerificationOtp,
-  link?: ReturnType<typeof fixtureEmailLink>
+  link?: ReturnType<typeof fixtureEmailLink>,
+  capturePasswordRecoveryOtp?: CapturePasswordRecoveryOtp
 ) {
   const secret =
     database === "fixture"
@@ -58,17 +69,39 @@ async function setupAuth(
   const sqlite =
     database === "fixture" ? new DatabaseSync(":memory:") : undefined
   try {
+    const recoveryEligible =
+      sqlite && capturePasswordRecoveryOtp
+        ? prepareRecoveryEligibility(sqlite)
+        : undefined
     const options = {
       baseURL: origin,
       secret,
       database: sqlite ?? (await openNeon(process.env)),
-      emailAndPassword: { enabled: true, disableSignUp: !sqlite },
+      emailAndPassword: {
+        enabled: true,
+        disableSignUp: !sqlite,
+        ...(capturePasswordRecoveryOtp
+          ? { revokeSessionsOnPasswordReset: true }
+          : {})
+      },
+      ...(capturePasswordRecoveryOtp
+        ? {
+            session: { cookieCache: { enabled: false } },
+            onAPIError: fixtureRecoveryApiError
+          }
+        : {}),
       ...(sqlite
         ? {
             plugins: [
               username(),
-              fixtureEmailOtp(captureVerificationOtp),
-              ...(link ? [link.plugin] : [])
+              fixtureEmailOtp(
+                captureVerificationOtp,
+                capturePasswordRecoveryOtp
+              ),
+              ...(link ? [link.plugin] : []),
+              ...(recoveryEligible
+                ? [fixtureRecoveryEligibility(recoveryEligible)]
+                : [])
             ],
             ...(link ? { emailVerification: link.emailVerification } : {}),
             hooks: {
@@ -93,7 +126,7 @@ async function setupAuth(
           }
         : {}),
       advanced: {
-        cookiePrefix: "better-auth-effect-example",
+        cookiePrefix: authCookiePrefix,
         // Better Auth otherwise skips origin validation under the test runner.
         ...(database === "fixture" ? { disableOriginCheck: false } : {})
       },
@@ -110,7 +143,19 @@ async function setupAuth(
         body: { ...fixture, username: "fixture.account" }
       })
     }
-    return { auth, close: () => sqlite?.close() }
+    if (recoveryEligible) {
+      // This synthetic user intentionally has no local password credential.
+      const { internalAdapter } = await auth.$context
+      await internalAdapter.createUser(
+        {
+          name: "Passwordless recovery fixture",
+          email: fixturePasswordlessRecoveryEmail,
+          emailVerified: false
+        },
+        { method: "fixture-recovery" }
+      )
+    }
+    return { auth, recoveryEligible, close: () => sqlite?.close() }
   } catch (cause) {
     sqlite?.close()
     throw cause
@@ -166,6 +211,8 @@ export async function startExample(options: {
   captureVerificationOtp?: CaptureVerificationOtp
   /** Opt-in, private delivery for a direct disposable fixture test only. */
   captureVerificationLink?: CaptureVerificationLink
+  /** Opt-in, in-process delivery for direct disposable recovery tests only. */
+  capturePasswordRecoveryOtp?: CapturePasswordRecoveryOtp
 }) {
   let handle: (request: Request) => Promise<Response> = () =>
     Promise.resolve(new Response(null, { status: 503 }))
@@ -194,11 +241,14 @@ export async function startExample(options: {
       ? fixtureEmailLink(origin, options.captureVerificationLink)
       : undefined
   try {
-    const { auth, close } = await setupAuth(
+    const { auth, close, recoveryEligible } = await setupAuth(
       options.database,
       options.publicOrigin ?? origin,
       options.captureVerificationOtp,
-      link
+      link,
+      fixtureMode && options.publicOrigin === undefined
+        ? options.capturePasswordRecoveryOtp
+        : undefined
     )
     const verificationPage = async (request: Request) => {
       // Read live provider state; never use its cookie cache or refresh the session.
@@ -299,6 +349,15 @@ export async function startExample(options: {
     handle = (request) => {
       const url = new URL(request.url)
       const path = url.pathname
+      if (recoveryEligible && isRecoveryPath(path)) {
+        const runRecovery = () =>
+          handleFixtureRecovery(request, url, {
+            origin,
+            authCookiePrefix,
+            dispatch: (input) => auth.handler(input)
+          })
+        return link ? link.serialize(runRecovery) : runRecovery()
+      }
       if (path === verifyEmailLinkPath) {
         if (
           link &&

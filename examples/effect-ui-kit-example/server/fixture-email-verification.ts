@@ -5,6 +5,7 @@ import {
   getSessionFromCtx
 } from "better-auth/api"
 import { emailOTP } from "better-auth/plugins"
+import type { CapturePasswordRecoveryOtp } from "./fixture-password-recovery.ts"
 
 export const sendVerificationPath = "/email-otp/send-verification-otp"
 export const verifyEmailPath = "/email-otp/verify-email"
@@ -13,15 +14,22 @@ const verificationPurpose = "email-verification"
 export type CaptureVerificationOtp = (code: string) => void | Promise<void>
 
 export function fixtureEmailOtp(
-  capture?: CaptureVerificationOtp
+  capture?: CaptureVerificationOtp,
+  captureRecovery?: CapturePasswordRecoveryOtp
 ): BetterAuthPlugin {
   const plugin = emailOTP({
     sendVerificationOnSignUp: false,
     storeOTP: "hashed",
     async sendVerificationOTP({ type, otp }) {
-      if (type !== verificationPurpose || !capture) return
+      const deliver =
+        type === verificationPurpose
+          ? capture
+          : type === "forget-password"
+            ? captureRecovery
+            : undefined
+      if (!deliver) return
       try {
-        await capture(otp)
+        await deliver(otp)
       } catch {
         // Capture is test-only; discard failures without logging or changing the acknowledgement.
       }

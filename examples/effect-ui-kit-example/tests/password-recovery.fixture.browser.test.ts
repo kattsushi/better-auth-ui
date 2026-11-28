@@ -1,0 +1,442 @@
+import { betterAuth } from "better-auth"
+import { emailOTP } from "better-auth/plugins"
+import { expect, it, vi } from "vitest"
+import { fixture, startExample } from "../server/example"
+import {
+  fixtureRecoveryApiError,
+  fixtureRecoveryEligibility,
+  handleFixtureRecovery
+} from "../server/fixture-password-recovery"
+
+const requestPath = "/api/auth/email-otp/request-password-reset"
+const resetPath = "/api/auth/email-otp/reset-password"
+const signInPath = "/api/auth/sign-in/email"
+const sessionPath =
+  "/api/auth/get-session?disableCookieCache=true&disableRefresh=true"
+const otherEmail = "other-recovery@example.test"
+const passwordlessEmail = "passwordless-recovery@example.test"
+const newPassword = "synthetic-recovery-password"
+const localOrigin = "http://127.0.0.1:4788"
+
+type Call = {
+  body?: object
+  cookie?: string
+  method?: string
+  origin?: string
+  site?: string
+}
+
+function requirePrivateTransport() {
+  if (
+    [
+      "DEBUG",
+      "DEBUG_FILE",
+      "NODE_DEBUG",
+      "NODE_DEBUG_NATIVE",
+      "PWDEBUG",
+      "PWDEBUGIMPL"
+    ].some((name) => process.env[name])
+  ) {
+    throw new Error(
+      "Private recovery requires request diagnostics to be disabled"
+    )
+  }
+}
+
+async function safely<T>(step: string, run: () => Promise<T>) {
+  try {
+    return await run()
+  } catch {
+    throw new Error(`Recovery fixture failed: ${step}`)
+  }
+}
+
+function recoveryFixture(origin: string) {
+  async function call(path: string, options: Call = {}) {
+    const { body, cookie, method = body ? "POST" : "GET", site } = options
+    return safely("local HTTP request", () =>
+      fetch(`${origin}${path}`, {
+        method,
+        ...(body ? { body: JSON.stringify(body) } : {}),
+        headers: {
+          Origin: options.origin ?? origin,
+          ...(body ? { "Content-Type": "application/json" } : {}),
+          ...(cookie ? { Cookie: cookie } : {}),
+          ...(site ? { "Sec-Fetch-Site": site } : {})
+        },
+        redirect: "manual",
+        signal: AbortSignal.timeout(4000)
+      })
+    )
+  }
+  async function login(email: string, password: string) {
+    const reply = await call(signInPath, { body: { email, password } })
+    expect(reply.status).toBe(200)
+    const cookie = reply.headers
+      .getSetCookie()
+      .map((value) => value.split(";", 1)[0])
+      .join("; ")
+    if (!cookie) throw new Error("Expected a synthetic session cookie")
+    return cookie
+  }
+  async function readSession(cookie?: string) {
+    const reply = await call(sessionPath, cookie ? { cookie } : {})
+    expect(reply.status).toBe(200)
+    return safely("read session", async () => {
+      const value: unknown = await reply.json()
+      if (value === null) return null
+      if (
+        typeof value !== "object" ||
+        !("session" in value) ||
+        !("user" in value)
+      ) {
+        throw new Error("Unexpected synthetic session response")
+      }
+      const { session, user } = value
+      if (
+        typeof session !== "object" ||
+        session === null ||
+        !("id" in session) ||
+        typeof session.id !== "string" ||
+        typeof user !== "object" ||
+        user === null ||
+        !("id" in user) ||
+        typeof user.id !== "string" ||
+        !("emailVerified" in user) ||
+        typeof user.emailVerified !== "boolean"
+      ) {
+        throw new Error("Unexpected synthetic session identity")
+      }
+      return {
+        sessionId: session.id,
+        userId: user.id,
+        emailVerified: user.emailVerified
+      }
+    })
+  }
+  return { call, login, readSession }
+}
+
+function recoveryRequest(cookie?: string) {
+  return new Request(`${localOrigin}${requestPath}`, {
+    method: "POST",
+    headers: {
+      Origin: localOrigin,
+      "Content-Type": "application/json",
+      ...(cookie === undefined ? {} : { Cookie: cookie })
+    },
+    body: JSON.stringify({ email: fixture.email })
+  })
+}
+
+async function positive(reply: Response) {
+  expect(reply.status).toBe(200)
+  expect(reply.headers.getSetCookie().length).toBe(0)
+  expect(reply.headers.has("Location")).toBe(false)
+  expect(reply.headers.get("Cache-Control")).toBe("no-store")
+  const data: unknown = await safely("read recovery acknowledgement", () =>
+    reply.json()
+  )
+  const accepted =
+    typeof data === "object" &&
+    data !== null &&
+    Object.keys(data).length === 1 &&
+    "success" in data &&
+    data.success === true
+  expect(accepted).toBe(true)
+}
+
+it("admits unrelated valid cookie names without sending values to the provider", async () => {
+  let calls = 0
+  let carriesCookie = false
+  const run = (cookie: string) =>
+    handleFixtureRecovery(
+      recoveryRequest(cookie),
+      new URL(`${localOrigin}${requestPath}`),
+      {
+        origin: localOrigin,
+        authCookiePrefix: "better-auth-effect-example",
+        dispatch(input) {
+          calls += 1
+          carriesCookie = input.headers.has("Cookie")
+          return Promise.resolve(Response.json({ success: true }))
+        }
+      }
+    )
+  await positive(await run("preference=synthetic"))
+  expect(carriesCookie).toBe(false)
+  expect((await run("invalid name=synthetic")).status).toBe(403)
+  expect(calls).toBe(1)
+})
+
+it("redacts a provider fault only while dispatching an admitted recovery request", async () => {
+  requirePrivateTransport()
+  const auth = betterAuth({
+    baseURL: localOrigin,
+    secret: "synthetic-fixture-secret-not-used-outside-this-test",
+    logger: { disabled: true },
+    onAPIError: fixtureRecoveryApiError,
+    plugins: [
+      emailOTP({ sendVerificationOTP: () => Promise.resolve() }),
+      fixtureRecoveryEligibility(() => {
+        throw new Error("synthetic fixture provider fault")
+      })
+    ]
+  })
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined)
+  try {
+    const reply = await handleFixtureRecovery(
+      recoveryRequest(),
+      new URL(`${localOrigin}${requestPath}`),
+      {
+        origin: localOrigin,
+        authCookiePrefix: "better-auth-effect-example",
+        dispatch: (input) => auth.handler(input)
+      }
+    )
+    expect(reply.status).toBe(500)
+    expect(
+      reply.headers.has("Set-Cookie") || reply.headers.has("Location")
+    ).toBe(false)
+    expect(
+      (await reply.text()) === '{"error":"Password recovery not confirmed"}'
+    ).toBe(true)
+    expect(log.mock.calls.length).toBe(0)
+    // Control: the same synthetic fault outside the recovery boundary keeps
+    // Better Call's default response and intercepted diagnostic behavior.
+    const outside = await auth.handler(recoveryRequest())
+    expect(outside.status).toBe(500)
+    expect((await outside.text()) === "").toBe(true)
+    expect(log.mock.calls.length).toBe(1)
+  } finally {
+    log.mockRestore()
+  }
+})
+
+it("completes recovery without a new session and invalidates only the target's previous sessions", async () => {
+  requirePrivateTransport()
+  let code: string | undefined
+  let delivered = 0
+  const app = await safely("start disposable fixture", () =>
+    startExample({
+      port: 0,
+      database: "fixture",
+      capturePasswordRecoveryOtp(otp) {
+        code = otp
+        delivered += 1
+      }
+    })
+  )
+  try {
+    const { call, login, readSession } = recoveryFixture(app.origin)
+    const signedUp = await call("/api/auth/sign-up/email", {
+      body: {
+        name: "Unrelated recovery fixture",
+        username: "unrelated.recovery",
+        email: otherEmail,
+        password: fixture.password
+      }
+    })
+    expect(signedUp.status).toBe(200)
+    const first = await login(fixture.email, fixture.password)
+    const second = await login(fixture.email, fixture.password)
+    const other = await login(otherEmail, fixture.password)
+    const [a, b, unrelated] = await Promise.all([
+      readSession(first),
+      readSession(second),
+      readSession(other)
+    ])
+    if (!a || !b || !unrelated)
+      throw new Error("Expected three distinct fixture sessions")
+    expect(
+      a.sessionId !== b.sessionId &&
+        a.userId === b.userId &&
+        a.userId !== unrelated.userId
+    ).toBe(true)
+    expect(a.emailVerified).toBe(false)
+    const status = await call(requestPath, {
+      body: { email: fixture.email },
+      cookie: other
+    })
+    expect(status.status).toBe(403)
+    expect(delivered).toBe(0)
+
+    await positive(
+      await call(requestPath, {
+        body: { email: "missing-recovery@example.test" }
+      })
+    )
+    expect(delivered).toBe(0)
+    await positive(
+      await call(requestPath, { body: { email: passwordlessEmail } })
+    )
+    expect(delivered).toBe(0)
+    await positive(await call(requestPath, { body: { email: fixture.email } }))
+    expect(delivered).toBe(1)
+    if (!code) throw new Error("Expected private fixture recovery delivery")
+
+    const credentials = {
+      email: fixture.email,
+      otp: code,
+      password: newPassword
+    }
+    expect(
+      (await call(resetPath, { body: credentials, cookie: first })).status
+    ).toBe(403)
+    const before = await readSession(first)
+    expect(before?.sessionId === a.sessionId && !before.emailVerified).toBe(
+      true
+    )
+    await positive(await call(resetPath, { body: credentials }))
+    code = undefined
+    expect((await readSession()) === null).toBe(true)
+    const stale = await Promise.all([readSession(first), readSession(second)])
+    expect(stale.every((value) => value === null)).toBe(true)
+    expect((await call("/settings/account", { cookie: first })).status).toBe(
+      303
+    )
+    expect((await call("/settings/account", { cookie: second })).status).toBe(
+      303
+    )
+    const preserved = await readSession(other)
+    expect(
+      preserved?.sessionId === unrelated.sessionId &&
+        preserved.userId === unrelated.userId
+    ).toBe(true)
+    expect((await call("/settings/account", { cookie: other })).status).toBe(
+      200
+    )
+    expect(
+      (
+        await call(signInPath, {
+          body: { email: fixture.email, password: fixture.password }
+        })
+      ).status
+    ).toBe(401)
+    const freshCookie = await login(fixture.email, newPassword)
+    const fresh = await readSession(freshCookie)
+    expect(
+      fresh?.userId === a.userId &&
+        fresh.sessionId !== a.sessionId &&
+        fresh.sessionId !== b.sessionId &&
+        fresh.emailVerified
+    ).toBe(true)
+    expect(delivered).toBe(1)
+  } finally {
+    await safely("close disposable fixture", app.close)
+  }
+})
+
+it("rejects invalid requests and isolates recovery from other OTP purposes", async () => {
+  requirePrivateTransport()
+  let delivered = 0
+  const app = await safely("start opt-in fixture", () =>
+    startExample({
+      port: 0,
+      database: "fixture",
+      capturePasswordRecoveryOtp() {
+        delivered += 1
+      }
+    })
+  )
+  try {
+    const { call } = recoveryFixture(app.origin)
+    const body = { email: fixture.email }
+    // The ineligible address is an existing user, not just another unknown email.
+    const duplicateSignup = await call("/api/auth/sign-up/email", {
+      body: {
+        name: "Passwordless fixture witness",
+        username: "passwordless.recovery",
+        email: passwordlessEmail,
+        password: newPassword
+      }
+    })
+    expect(duplicateSignup.status).toBe(422)
+    for (const reply of await Promise.all([
+      call(requestPath, { body, origin: "http://127.0.0.1:1" }),
+      call(requestPath, { body, site: "cross-site" }),
+      call(requestPath, {
+        body,
+        cookie: "better-auth-effect-example.session_token=invalid"
+      })
+    ]))
+      expect(reply.status).toBe(403)
+    expect((await call(`${requestPath}?source=fixture`, { body })).status).toBe(
+      404
+    )
+    expect((await call(requestPath)).status).toBe(404)
+    expect(
+      (
+        await call(requestPath, {
+          body: { ...body, type: "email-verification" }
+        })
+      ).status
+    ).toBe(400)
+    expect(
+      (
+        await call("/api/auth/email-otp/send-verification-otp", {
+          body: { ...body, type: "forget-password" }
+        })
+      ).status
+    ).toBe(401)
+    expect(
+      (
+        await call(resetPath, {
+          body: {
+            email: passwordlessEmail,
+            otp: "000000",
+            password: newPassword
+          }
+        })
+      ).status
+    ).toBe(400)
+    expect(
+      (
+        await call(signInPath, {
+          body: { email: passwordlessEmail, password: newPassword }
+        })
+      ).status
+    ).toBe(401)
+    expect(delivered).toBe(0)
+  } finally {
+    await safely("close disposable fixture", app.close)
+  }
+})
+
+it.each([undefined, "http://127.0.0.1:3100"])(
+  "keeps recovery closed outside the direct opt-in (%s)",
+  async (publicOrigin) => {
+    requirePrivateTransport()
+    let delivered = 0
+    const app = await safely("start closed fixture", () =>
+      startExample({
+        port: 0,
+        database: "fixture",
+        ...(publicOrigin
+          ? {
+              publicOrigin,
+              capturePasswordRecoveryOtp() {
+                delivered += 1
+              }
+            }
+          : {})
+      })
+    )
+    try {
+      const { call } = recoveryFixture(app.origin)
+      expect(
+        (await call(requestPath, { body: { email: fixture.email } })).status
+      ).toBe(404)
+      expect(
+        (
+          await call(resetPath, {
+            body: { email: fixture.email, otp: "000000", password: newPassword }
+          })
+        ).status
+      ).toBe(404)
+      expect(delivered).toBe(0)
+    } finally {
+      await safely("close disposable fixture", app.close)
+    }
+  }
+)

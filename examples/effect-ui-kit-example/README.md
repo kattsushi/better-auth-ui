@@ -123,6 +123,25 @@ delivery or verification. The consumer owns subsequent status reads and any
 navigation. This install does not provide a route, mail transport, or link
 completion.
 
+### Password recovery OTP fixture
+
+Recovery is available only to a direct, disposable SQLite server explicitly
+started in process with `capturePasswordRecoveryOtp`. Normal startup, Vite,
+and Neon do not expose these routes. The callback stays in process; no mail
+or capture endpoint is configured.
+
+The request gives the same acknowledgement for an eligible, unknown, or
+passwordless address, without claiming email delivery. Recovery rejects
+requests carrying this fixture's auth cookies, even stale ones. A successful
+reset updates an existing password account, verifies its email, and revokes
+its previous sessions without issuing one. The UI is not wired to this flow yet.
+
+From the repository root, run the isolated HTTP proof:
+
+```bash
+bun nx run effect-ui-kit-example:test:browser -- tests/password-recovery.fixture.browser.test.ts
+```
+
 ## Inspect the synthetic example
 
 The normal `dev` command displays Effect UI DevTools when using the disposable fixture. It is also available explicitly via `bun nx run effect-ui-kit-example:dev:inspect`. To start fixture development without the inspector, run `node server/run.ts --dev --no-inspect` from this directory. The loopback MCP endpoint is `http://127.0.0.1:4781/mcp`. Dispatch is disabled; the inspector refuses Neon mode. Run `CHROMIUM_PATH=/usr/bin/chromium node scripts/check-inspector.ts` from this directory to check the transition without printing Model payloads. Skip `CHROMIUM_PATH` to use Playwright's installed Chromium.
