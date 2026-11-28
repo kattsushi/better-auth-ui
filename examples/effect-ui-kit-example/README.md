@@ -55,9 +55,10 @@ support passwordless sign-in, password recovery, or email changes.
 Link verification is a separate, test-only path. It requires a direct SQLite
 `startExample` instance with no `publicOrigin` override and an explicit private
 `captureVerificationLink` callback. The ordinary dev server and Neon do not
-expose it, and there is no link UI, mail transport, capture endpoint, or
-implicit send. Tests request a link with `POST /api/auth/send-verification-email`
-using the current account's email. The captured `GET /api/auth/verify-email`
+expose it. The checkout app does not mount the standalone link view, and
+there is no mail transport, capture endpoint, or implicit send. Tests request a
+link with `POST /api/auth/send-verification-email` using the current account's
+email. The captured `GET /api/auth/verify-email`
 link expires after five minutes, is superseded by a resend from the same
 session, and works only in the initiating, still-signed-in session. Better Auth
 validates the link and verifies the address without replacing the session or
@@ -102,6 +103,23 @@ other values fall back to Account. If the session check is unavailable, the
 page shows an alert and does not navigate. Only fixture-served HTML enables
 Sign In to resume a continuation. Without that marker, or without a valid
 return, Sign In opens Account directly.
+
+### Verify Email Link
+
+Build the local registry as above. In a consumer that supplies the private
+`@better-auth-ui/effect-ui` SDK and shadcn 4.19.0, install the standalone view
+with:
+
+```bash
+bun --no-env-file x --no-install shadcn add /absolute/path/to/registry/verify-email-link.json --yes
+```
+
+Mount `VerifyEmailLink` with a consumer-read `status` (`unverified`, `verified`,
+or `unavailable`) and provide the SDK's `SendVerificationEmail` service. The
+view only sends on explicit activation; acknowledgement does not establish
+delivery or verification. The consumer owns subsequent status reads and any
+navigation. This install does not provide a route, mail transport, or link
+completion.
 
 ## Inspect the synthetic example
 

@@ -95,7 +95,22 @@ await test("Auth and standalone items resolve exact dependencies and files witho
         ]
       ]
     )
+    const verifyEmailLink = await read("verify-email-link")
+    assert.deepEqual(
+      verifyEmailLink.registryDependencies,
+      ["nova", "card", "button"].map((name) => join(output, `${name}.json`))
+    )
+    assert.deepEqual(
+      verifyEmailLink.files.map(({ path, target }) => [path, target]),
+      [
+        [
+          "auth/verify-email-link.ts",
+          "~/src/components/auth/verify-email-link.ts"
+        ]
+      ]
+    )
     const names = [
+      "verify-email-link",
       "verify-email-otp",
       "sign-up",
       "auth-redirect",
@@ -137,7 +152,7 @@ await test("Auth and standalone items resolve exact dependencies and files witho
         )
       }
     }
-    assert.equal(targets.size, 16)
+    assert.equal(targets.size, 17)
   } finally {
     await rm(output, { recursive: true })
   }

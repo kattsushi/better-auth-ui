@@ -112,6 +112,14 @@ const items: readonly Item[] = [
     files: [
       ["auth/verify-email-otp.ts", "src/components/auth/verify-email-otp.ts"]
     ]
+  },
+  {
+    name: "verify-email-link",
+    title: "Verify Email Link",
+    items: ["nova", "card", "button"],
+    files: [
+      ["auth/verify-email-link.ts", "src/components/auth/verify-email-link.ts"]
+    ]
   }
 ]
 
