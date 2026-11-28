@@ -1,4 +1,6 @@
 import {
+  requestPasswordResetOtpLayer,
+  resetPasswordOtpLayer,
   sendVerificationEmailLayer,
   sendVerificationOtpLayer,
   sessionStatusLayer,
@@ -19,16 +21,24 @@ import {
 } from "./auth-redirect"
 import { Auth } from "./components/auth/auth"
 import { AuthRedirect } from "./components/auth/auth-redirect"
+import { PasswordRecoveryOtp } from "./components/auth/password-recovery-otp"
 import { SignOut } from "./components/auth/sign-out"
 import { SignUp } from "./components/auth/sign-up"
 import { VerifyEmailLink } from "./components/auth/verify-email-link"
 import { VerifyEmailOtp } from "./components/auth/verify-email-otp"
+import {
+  hasPasswordRecoveryOtpMarker,
+  isCleanPage,
+  passwordRecoveryOtpPath
+} from "./password-recovery-otp-route"
 import {
   readVerifyEmailLinkStatus,
   verifyEmailLinkPath
 } from "./verify-email-link-route"
 import "./styles.css"
 import "./components/auth/sign-in.css"
+
+const signInPath = "/auth/sign-in"
 
 function start() {
   const root = document.querySelector<HTMLElement>("#app")
@@ -41,6 +51,32 @@ function start() {
   dark.addEventListener("change", syncTheme)
   const client = createAuthClient()
   const url = new URL(window.location.href)
+  const recoveryEnabled = hasPasswordRecoveryOtpMarker(document.head)
+  if (url.pathname === passwordRecoveryOtpPath) {
+    if (!recoveryEnabled || !isCleanPage(url, passwordRecoveryOtpPath)) return
+    document.title = "Password Recovery · Effect UI Kit Example"
+    root.className = "grid min-h-svh place-items-center px-4"
+    const recovery = createAuthClient({ plugins: [emailOTPClient()] })
+    const app = BrowserHost.mount(
+      PasswordRecoveryOtp,
+      { signInHref: signInPath },
+      root,
+      {
+        onEmit: () => {
+          window.location.replace(signInPath)
+        }
+      }
+    ).pipe(
+      Layer.provide(
+        Layer.merge(
+          requestPasswordResetOtpLayer(recovery),
+          resetPasswordOtpLayer(recovery)
+        )
+      )
+    )
+    Effect.runFork(Layer.launch(app))
+    return
+  }
   if (url.pathname === verifyEmailLinkPath) {
     const status = readVerifyEmailLinkStatus(document.head)
     if (!status || url.search || url.hash) return
@@ -128,11 +164,22 @@ function start() {
     Effect.runFork(Layer.launch(app))
     return
   }
-  const app = BrowserHost.mount(Auth, { exampleLayout: true }, root, {
-    onEmit: () => {
-      window.location.assign(redirectAfterSignIn(url, fixtureEnabled))
+  const app = BrowserHost.mount(
+    Auth,
+    {
+      exampleLayout: true,
+      recoveryHref:
+        recoveryEnabled && isCleanPage(url, signInPath)
+          ? passwordRecoveryOtpPath
+          : undefined
+    },
+    root,
+    {
+      onEmit: () => {
+        window.location.assign(redirectAfterSignIn(url, fixtureEnabled))
+      }
     }
-  }).pipe(Layer.provide(signInEmailLayer(client)))
+  ).pipe(Layer.provide(signInEmailLayer(client)))
   Effect.runFork(Layer.launch(app))
 }
 

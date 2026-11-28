@@ -146,13 +146,22 @@ reset updates an existing password account, verifies its email, and revokes
 its previous sessions without issuing one. A consumed code cannot authorize
 another reset. These routes accept at most 4 KiB of JSON and allow 2 seconds to
 read the body. Oversize and timed-out reads return generic 413 and 408 responses,
-respectively, before using the shared verification queue. The UI is not wired
-to this flow yet.
+respectively, before using the shared verification queue.
 
-From the repository root, run the isolated HTTP proof:
+In an opted-in direct fixture, open bare `/auth/sign-in` while signed out and
+follow **Forgot Password?** to `/auth/password-recovery-otp`. Opening either
+page does not send a code. Request a code explicitly, then use the privately
+captured code with a synthetic new password. A rejected reset stays on the
+form; only confirmed success returns to bare Sign In. The recovery page does
+not accept return targets, queries, or fragments. The Sign In link remains
+inert outside the admitted fixture page.
+
+From the repository root, build the example and run the separate HTTP and
+real Chromium proofs without Playwright debugging, tracing, or recording:
 
 ```bash
-bun nx run effect-ui-kit-example:test:browser -- tests/password-recovery.fixture.browser.test.ts
+bun nx run effect-ui-kit-example:build
+bun nx run effect-ui-kit-example:test:browser -- tests/password-recovery.fixture.browser.test.ts tests/password-recovery-otp.browser.test.ts
 ```
 
 ### Install the standalone recovery view

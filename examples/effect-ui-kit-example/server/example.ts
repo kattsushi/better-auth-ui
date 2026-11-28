@@ -9,6 +9,11 @@ import { readFile } from "node:fs/promises"
 import { DatabaseSync } from "node:sqlite"
 import { fixtureContinuationMeta } from "../src/auth-redirect.ts"
 import {
+  isCleanPage,
+  passwordRecoveryOtpMeta,
+  passwordRecoveryOtpPath
+} from "../src/password-recovery-otp-route.ts"
+import {
   verifyEmailLinkPath,
   verifyEmailLinkStatusMeta,
   type VerifyEmailLinkStatus
@@ -32,6 +37,7 @@ import {
   fixtureRecoveryEligibility,
   handleFixtureRecovery,
   isRecoveryPath,
+  isSignedOutRecoveryRequest,
   prepareRecoveryEligibility
 } from "./fixture-password-recovery.ts"
 
@@ -165,9 +171,19 @@ async function setupAuth(
 const readIndex = () =>
   readFile(new URL("../dist/index.html", import.meta.url), "utf8")
 
-async function assets(path: string, fixtureMode: boolean) {
+const privateRecoveryPageHeaders = {
+  "Cache-Control": "no-store",
+  "Referrer-Policy": "no-referrer"
+}
+
+async function assets(
+  path: string,
+  fixtureMode: boolean,
+  recoveryAdmitted?: boolean
+) {
   if (
     path === signInPath ||
+    (path === passwordRecoveryOtpPath && recoveryAdmitted) ||
     (fixtureMode &&
       (path === signOutPath ||
         path === redirectPath ||
@@ -180,8 +196,18 @@ async function assets(path: string, fixtureMode: boolean) {
       const marker = `<meta name="${name}" content="${content}">`
       html = html.replace("</head>", `${marker}</head>`)
     }
+    if (recoveryAdmitted) {
+      const { name, content } = passwordRecoveryOtpMeta
+      html = html.replace(
+        "</head>",
+        `<meta name="${name}" content="${content}"></head>`
+      )
+    }
     return new Response(html, {
-      headers: { "Content-Type": "text/html; charset=utf-8" }
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        ...(recoveryAdmitted === undefined ? {} : privateRecoveryPageHeaders)
+      }
     })
   }
   if (!/^\/assets\/[\w.-]+\.(?:js|css|woff2?)$/u.test(path)) return undefined
@@ -214,11 +240,14 @@ export async function startExample(options: {
   /** Opt-in, in-process delivery for direct disposable recovery tests only. */
   capturePasswordRecoveryOtp?: CapturePasswordRecoveryOtp
 }) {
-  let handle: (request: Request) => Promise<Response> = () =>
+  let handle: (
+    request: Request,
+    requestTarget: string | undefined
+  ) => Promise<Response> = () =>
     Promise.resolve(new Response(null, { status: 503 }))
   const server = createAdaptorServer({
     overrideGlobalObjects: false,
-    fetch: (request) => handle(request)
+    fetch: (request, bindings) => handle(request, bindings.incoming.url)
   })
   const closeServer = () =>
     new Promise<void>((resolveClose, reject) => {
@@ -346,7 +375,7 @@ export async function startExample(options: {
         (await assets(path, fixtureMode)) ?? new Response(null, { status: 404 })
       )
     }
-    handle = (request) => {
+    handle = (request, requestTarget) => {
       const url = new URL(request.url)
       const path = url.pathname
       if (recoveryEligible && isRecoveryPath(path)) {
@@ -358,6 +387,33 @@ export async function startExample(options: {
             return link ? link.serialize(runRecovery) : runRecovery()
           }
         })
+      }
+      if (
+        path === passwordRecoveryOtpPath ||
+        (recoveryEligible && path === signInPath && request.method === "GET")
+      ) {
+        const originHeader = request.headers.get("Origin")
+        const admit =
+          Boolean(recoveryEligible) &&
+          request.method === "GET" &&
+          url.origin === origin &&
+          isCleanPage(url, path) &&
+          // The adapter's URL can normalize the original request target.
+          requestTarget === path &&
+          (originHeader === null || originHeader === origin) &&
+          request.headers.get("Sec-Fetch-Site") !== "cross-site" &&
+          isSignedOutRecoveryRequest(request.headers, authCookiePrefix)
+        if (request.method === "GET" && (admit || path === signInPath)) {
+          return assets(path, fixtureMode, admit).then(
+            (response) => response ?? new Response(null, { status: 404 })
+          )
+        }
+        return Promise.resolve(
+          new Response(null, {
+            status: 404,
+            headers: privateRecoveryPageHeaders
+          })
+        )
       }
       if (path === verifyEmailLinkPath) {
         if (

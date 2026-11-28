@@ -58,6 +58,16 @@ function hasRejectedCookies(value: string, prefix: string) {
   })
 }
 
+export function isSignedOutRecoveryRequest(
+  requestHeaders: Headers,
+  prefix: string
+) {
+  return (
+    !requestHeaders.has("Authorization") &&
+    !hasRejectedCookies(requestHeaders.get("Cookie") ?? "", prefix)
+  )
+}
+
 function parseRecoveryBody(data: unknown, complete: boolean) {
   if (
     typeof data !== "object" ||
@@ -187,11 +197,7 @@ export async function handleFixtureRecovery(
     url.origin !== options.origin ||
     request.headers.get("Origin") !== options.origin ||
     request.headers.get("Sec-Fetch-Site") === "cross-site" ||
-    request.headers.has("Authorization") ||
-    hasRejectedCookies(
-      request.headers.get("Cookie") ?? "",
-      options.authCookiePrefix
-    )
+    !isSignedOutRecoveryRequest(request.headers, options.authCookiePrefix)
   )
     return failure(403)
 

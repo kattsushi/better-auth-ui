@@ -39,7 +39,8 @@ export const SignInMessage = UiSchema.TaggedEnum({
 export const SignInProps = Schema.Struct({
   rememberMe: Schema.optional(Schema.Boolean),
   previewLayout: Schema.optional(Schema.Boolean),
-  exampleLayout: Schema.optional(Schema.Boolean)
+  exampleLayout: Schema.optional(Schema.Boolean),
+  recoveryHref: Schema.optional(Schema.String)
 })
 
 export const SignInEvent = UiSchema.TaggedEnum({ SignedIn: {} })
@@ -154,6 +155,8 @@ export const SignIn = Html.component({
   },
   view: (h, model) => {
     const { exampleLayout, previewLayout, rememberMe } = h.props
+    const recoveryHref =
+      model.status === "idle" ? h.props.recoveryHref : undefined
     const showAccountLayout = exampleLayout || previewLayout
     const disabled = model.status !== "idle"
     const pending = model.status === "pending"
@@ -579,13 +582,14 @@ export const SignIn = Html.component({
           h.div.class("flex flex-col gap-3 items-center w-full mt-4").children(
             h.a
               .attrs({
+                href: recoveryHref,
                 role: "link",
-                "aria-disabled": "true",
-                tabindex: exampleLayout ? "-1" : undefined
+                "aria-disabled": recoveryHref ? undefined : "true",
+                tabindex: exampleLayout && !recoveryHref ? "-1" : undefined
               })
               .class(
                 "self-center text-sm underline-offset-4 hover:underline",
-                exampleLayout && "pointer-events-none"
+                exampleLayout && !recoveryHref && "pointer-events-none"
               )
               .children(copy.forgotPasswordLink),
             h.p

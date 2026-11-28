@@ -1,4 +1,5 @@
 import { fixtureContinuationMeta } from "../src/auth-redirect.ts"
+import { passwordRecoveryOtpPath } from "../src/password-recovery-otp-route.ts"
 import { verifyEmailLinkPath } from "../src/verify-email-link-route.ts"
 import { hostname, startExample } from "./example.ts"
 
@@ -30,14 +31,16 @@ if (dev) {
       mode: inspect ? "inspect" : "development",
       plugins: [
         {
-          name: "effect-ui-direct-verification-page",
+          name: "effect-ui-direct-fixture-pages",
           configureServer(server) {
-            // This page is direct-fixture only. Do not send it through the proxy.
+            // Do not let the SPA fallback serve private direct-fixture pages.
             server.middlewares.use((request, response, next) => {
               const path = request.url?.split("?", 1)[0]
               if (
                 path !== verifyEmailLinkPath &&
-                path !== `${verifyEmailLinkPath}/`
+                path !== `${verifyEmailLinkPath}/` &&
+                path !== passwordRecoveryOtpPath &&
+                path !== `${passwordRecoveryOtpPath}/`
               ) {
                 next()
                 return
