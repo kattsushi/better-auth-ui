@@ -1,0 +1,42 @@
+---
+title: <SignIn />
+description: An editable email and password form.
+---
+
+## Usage
+
+<ZaidanStory
+  storyId="effect-ui-kit-authentication--sign-in"
+  basePath="/storybook/effect-ui-kit"
+  title="Effect UI Kit Sign In Storybook"
+  height={544}
+/>
+
+```ts
+import { BrowserHost } from "@effect/ui/html"
+import { SignIn } from "@/components/auth/sign-in"
+import "@/components/auth/sign-in.css"
+
+const app = BrowserHost.mount(SignIn, {}, root)
+```
+
+Provide the [SignInEmail Layer](/docs/effect-ui/commands/auth/sign-in-email) when launching the app. The provider, recovery, and registration controls in the preview are inactive.
+
+## Installation
+
+```npm
+npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/sign-in.json
+```
+
+## Props
+
+<TypeTable type={{
+  rememberMe: { type: "boolean", default: "false", description: "Show the Remember me checkbox." },
+  previewLayout: { type: "boolean", default: "false", description: "Show inactive provider and account links for layout previews." }
+}} />
+
+## Events
+
+<TypeTable type={{
+  SignedIn: { type: '{ _tag: "SignedIn" }', description: "Emitted when the supplied SignInEmail Layer returns Accepted. No credential or session data is included." }
+}} />

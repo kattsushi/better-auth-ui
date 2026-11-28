@@ -1,10 +1,15 @@
 ---
-title: Effect UI Kit
-description: Install editable Better Auth components built with Effect UI Kit.
+title: Quick Start
+description: Install editable authentication components for Effect UI Kit.
+icon: Rocket
 ---
 
-## Start with Sign In
+## Install Auth
 
-[Sign In](/docs/effect-ui-kit/sign-in) is the email and password form, built with unstyled Effect UI Kit primitives and Radix Nova classes. The registry installs editable TypeScript and CSS. Neither file changes the [Effect UI SDK](/docs/effect-ui).
+Use the [Effect UI SDK](/docs/effect-ui) with Effect UI and the [Radix Nova theme](/docs/effect-ui-kit/concepts/styling).
 
-The preview pins Effect to `4.1.6` and the Effect UI packages to snapshot `9d672ab`. Use those same pins together.
+```npm
+npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/auth-view.json
+```
+
+[Auth](/docs/effect-ui-kit/components/auth/auth) composes [SignIn](/docs/effect-ui-kit/components/auth/sign-in). Use SignIn directly when the app already owns route composition.

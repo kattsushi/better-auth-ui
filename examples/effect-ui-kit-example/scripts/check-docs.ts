@@ -31,12 +31,17 @@ try {
       .fill("synthetic-password")
     await frame.getByRole("button", { name: "Sign In", exact: true }).click()
   }
-  await page.goto(`${origin}/docs/effect-ui-kit/sign-in`, {
+  await page.goto(`${origin}/docs/effect-ui-kit/components/auth/sign-in`, {
     timeout: 60_000,
     waitUntil: "networkidle"
   })
-  for (const id of ["usage", "installation", "example"]) {
+  for (const id of ["usage", "installation", "props", "events"]) {
     await page.locator(`h2#${id}`).waitFor()
+  }
+  for (const manager of ["npm", "pnpm", "yarn", "bun"]) {
+    await page
+      .getByRole("tab", { name: new RegExp(`^${manager}$`, "iu") })
+      .waitFor()
   }
   await page
     .getByRole("button", { name: "Choose documentation library" })
@@ -68,13 +73,22 @@ try {
     'iframe[title="Effect UI Kit Sign In Storybook"]'
   )
   await iframe.getByRole("heading", { name: "Sign In", exact: true }).waitFor()
+  const docsRoot = page.locator("html")
+  for (const mode of ["dark", "light"] as const) {
+    await docsRoot.evaluate((root, value) => {
+      root.classList.toggle("dark", value === "dark")
+    }, mode)
+    await iframe.locator(`html[data-mode="${mode}"]`).waitFor()
+    assert.equal(await iframe.locator("html").getAttribute("data-theme"), null)
+  }
   for (const label of [
     "Continue with GitHub",
     "Continue with Google",
     "Forgot password?",
     "Sign Up"
   ]) {
-    const placeholder = iframe.getByRole("button", { name: label, exact: true })
+    const role = label.startsWith("Continue") ? "button" : "link"
+    const placeholder = iframe.getByRole(role, { name: label, exact: true })
     await placeholder.waitFor({ timeout: 5000 })
     assert.equal(await placeholder.isDisabled(), true)
   }
@@ -85,7 +99,7 @@ try {
     .waitFor()
   const story = `${origin}/storybook/effect-ui-kit/iframe.html?id=${storyId}&viewMode=story`
   await page.goto(`${story}&args=outcome:pending&globals=mode:dark`)
-  await page.locator("html.dark").waitFor({ timeout: 5000 })
+  await page.locator('html[data-mode="dark"]').waitFor({ timeout: 5000 })
   assert.equal(
     await page
       .locator("html")

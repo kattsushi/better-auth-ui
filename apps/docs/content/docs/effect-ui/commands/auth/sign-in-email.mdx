@@ -1,0 +1,50 @@
+---
+title: SignInEmail
+description: Email/password sign-in Command.
+---
+
+## Usage
+
+```ts
+import { Command, UiSchema } from "@effect/ui"
+import { SignInEmail, SignInOutcome } from "@better-auth-ui/effect-ui"
+import { Redacted } from "effect"
+
+const Message = UiSchema.TaggedEnum({
+  ResolvedSignIn: { outcome: SignInOutcome }
+})
+
+const submit = (email: string, password: string, rememberMe: boolean) =>
+  SignInEmail.make({
+    email: Redacted.make(email),
+    password: Redacted.make(password),
+    rememberMe
+  }).pipe(
+    Command.map((outcome) => Message.ResolvedSignIn({ outcome }))
+  )
+```
+
+Run `submit(...)` from `update` with `$.run`. Send a result message instead of placing credential values in the Model.
+
+## Layer
+
+```ts
+import { signInEmailLayer } from "@better-auth-ui/effect-ui"
+import { createAuthClient } from "better-auth/client"
+import { Layer } from "effect"
+
+const credentials = signInEmailLayer(createAuthClient())
+const appWithCredentials = app.pipe(Layer.provide(credentials))
+```
+
+## Params
+
+<TypeTable type={{
+  email: { type: "Redacted<string>", description: "Account email." },
+  password: { type: "Redacted<string>", description: "Submitted password." },
+  rememberMe: { type: "boolean", description: "Request a persistent rather than browser-session cookie." }
+}} />
+
+## Result
+
+`Accepted` means Better Auth confirmed a session. `Rejected` carries a typed reason. Neither exposes identity or tokens; protected routes still need server authorization.

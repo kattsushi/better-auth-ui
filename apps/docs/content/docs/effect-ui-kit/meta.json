@@ -1,6 +1,7 @@
 {
   "title": "Effect UI Kit",
   "description": "Editable components for Effect UI",
+  "icon": "EffectUI",
   "root": true,
-  "pages": ["index", "sign-in"]
+  "pages": ["index", "concepts", "components"]
 }

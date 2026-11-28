@@ -29,6 +29,21 @@ Verification: Bun/Nx, Effect UI Vitest, real shadcn CLI, Playwright Chromium; Ne
 - S22: “tambien faltan las secciones como ejemplo de codigo y instalacion no esta usando shadcn@latest tienes que fijarte como lo hace y no lo hagas a locall http://127.0.0.1:3001 sino al url de github donde vivira cuando sea deployado”.
 - S23: “no vi que configuraste neon en shadcn y effect ui kit para probar el inicio de session en parity”. S4 authorization and no-secret boundaries still apply.
 
+- S24: “falta los iconos de cada seccion busca los logos en la documentacion de cada uno”.
+- S25: “tenemos que tener almenos la seccion Quick Start Concepts y la seccion de Components donde esta SignIn y recuerda que tenemos otro componente Auth que engloba o se relaciona tambien con SignIn”.
+- S26: “en example tenemos que instalar los componetes tal cual como una aplicacion que esta usando better-auth-ui como lo hace shadcn example”.
+- S27: “tenemos que usar exactamente las mismas clases y estilos css como los usa shadcn, la idea es que los estilos se puedan cambiar en un archivo css como lo hace shadcn”.
+- S28: “no esta organizado el sidebar en parity con shadcn storybook, quiero que tambien hagas el build de storybook de shadcn para comparar correctamente las stories.”
+- S29: “en Effect UI kit Signin debe comportarse igual buscamos pixel perfect y behavior perfect”.
+- S30: “en instalacion te falta yarn y pnpm, te falto la seccion de Props y en el caso de Effect ui Events, y no anadas example solo muestra el codigo como se implementa siendo importado de la carpeta components de donde se instalo desde el registry”.
+- S31: “el ejemplo concreto de SignInEmail no es muy didactico ni tiene ejemplo de codigo debe ser como documentacion de referencia” and “debe estar dentro la seccion Auth porque abran otras secciones como Settings Organization etc”.
+- S32: “buscalo asi /tmp/foldcn-neon-setup.YLVGKyao/setup.sh”. S4 still applies; do not open credential-bearing files, execute this script, or connect without approval.
+
+- S33: “quiero que instales los componentes como lo indica effectcn en nuestro repo tal cual pero despues nosotros tenemos la responsabilidad de hacer wire con deps de registry de shadcn”.
+- S34: “aunque adoptemos su estructura para los themes vamos a seguir usando nova para poder cambiar o editar los estilos como shadcn ya lo hace”.
+- S35: “hay otros componetes que no existen en effectcn que quiza nos tocada crear nosotrs desde cero como por ejemplo Card”.
+- S36: “TENEMOS QUE HACER PARITY los excamples aun no tiene la paridad ni esta usando los componentes instalables que si se esta usando en storybook y en la documentation”.
+
 ## Tasks
 
 - T1 — S1–S4, S9 — Inline + read-only explorer: baseline, historical inventory and preset — done (L2–L4).
@@ -41,6 +56,16 @@ Verification: Bun/Nx, Effect UI Vitest, real shadcn CLI, Playwright Chromium; Ne
 - T8 — S19–S21 — Inline: correct credential form, Storybook theme/layout and safe local inspector — functional Chromium and MCP evidence in L11.
 - T9 — S18, S21–S22 — Inline: Docs navigation, Sign In usage/install and hosted registry reference — functional Chromium evidence in L11.
 - T10 — S14–S16, S18–S23 — Inline: local tests and Chromium readback passed; independent runtime witness blocked by isolated disk quota. Manual Neon remains T6.
+
+- T11 — S24–S32 — Inline + read-only explorer: build shadcn Storybook, confirm visual/behavior reference, locate original script — verified in L13.
+- T12 — S25–S30 — Inline: exact shadcn styling, real registry installation in example, Auth shell, Storybook hierarchy — CLI install and functional tests verified in L13.
+- T13 — S24–S25, S30–S31 — Inline: official marks and structured SDK/component reference — static Docs build and Chromium verified; see L13.
+- T14 — S14–S16, S26–S29 — Inline + independent verification as required: real install, Docs/Storybook, visual/body behavior and workspace gates — in progress.
+
+- T15 — S33 — Read-only source/redistribution permission and compatibility verification — research complete; verbatim redistribution permission unverified, see L15; no commit.
+- T16 — S34–S35 — Bounded worker: editable Nova token/theme foundation and local Card — actual transitive install, types and clean consumer verified (L15), `e97e3da7`.
+- T17 — S33–S36 — Wire owned registry dependencies and installed Auth composition — full transitive graph and clean CLI install verified (L16), `e97e3da7`.
+- T18 — S36 — Verify actual installed example, Storybook and Docs against Nova; 12/12 exact on final build and shared real-route controls match all four viewports/modes (L16); native review remains blocked.
 
 ## Log
 
@@ -238,3 +263,59 @@ The Storybook canvas uses the same component with explicit preview-only disabled
 Normal fixture `dev` now launches the inspector. It remains unavailable in Neon and production, disabled in Storybook and Docs; `--no-inspect` opts out in local fixture mode. Job-72 exit 0 finds the visible launcher and inspects a selected loopback session across real 401, without dispatch or credentials in the sampled wire. Early diagnostic waits incorrectly relied on individual websocket frames; they now check MCP state directly. Neon remains blocked on explicit approval; no private files opened or remote DB contacted.
 
 The independent verifier confirmed the preview-only controls and fixture/production boundary structurally. Its isolated tar failed with `Disk quota exceeded` before running Chromium (0 independent tests, no runtime verdict). Job-75 passed workspace Oxlint/Oxfmt and compiled static Docs, then failed the combined test target; scoped native rerun and serial Nx job-80 both passed. Job-77 passed the editable shadcn installation; job-78 captured the real dark Storybook and Docs iframe and the open inspector under `examples/effect-ui-kit-example/.test-output/feedback/`. The first capture failure was resolved by using software rendering and element screenshots. Job-82 exit 0 verifies immediate email and short-password errors, recovery after correction, the actual Docs dropdowns, dark Storybook and the visible inspector with dispatch off on final source. Both production example and Storybook outputs lack the local inspector bridge. No bit-exact visual parity asserted. Feedback scope is local only; do not start the next flow or publish.
+
+### L12 — Second human feedback
+
+[Image#7] falta los iconos de cada seccion busca los logos en la documentacion de cada uno,
+
+[Image#8] el componente SignIn no esta organizado en paridad ccon shadcn, tenemos que tener almenos la seccion Quick Start Concepts y la seccion de Components donde esta SignIn y recuerda que tenemos otro componente Auth que engloba o se relaciona tambien con SignIn
+
+en el example de effect ui kit no estas usando el mismo componente instalable que vemos en storybook recuerda que en example tenemos que instalar los componetes tal cual como una aplicacion que esta usando better-auth-ui como lo hace shadcn example,
+
+[Image#9] aun es ligeramente diferente en paridad con shadcn lo sospecho que te estas inventando los estilos de tailwindcss, tenemos que usar exactamente las mismas clases y estilos css como los usa shadcn, la idea es que los estilos se puedan cambiar en un archivo css como lo hace shadcn
+
+[Image#10] no esta organizado el sidebar en parity con shadcn storybook, quiero que tambien hagas el build de storybook de shadcn para comparar correctamente las stories.
+
+[Image#11] este es el preview de shadcn si te fijas no funciona igual que los campos requeridos en el preview de effect ui kit de signin, en Effect UI kit Signin debe comportarse igual buscamos pixel perfect y behavior perfect
+
+[Image#12] shadcn y en effect ui kit agregaste texto de mas y te faltan secciones [Image#13] en instalacion te falta yarn y pnpm, te falto la seccion de Props y en el caso de Effect ui Events, y no anadas example solo muestra el codigo como se implementa siendo importado de la carpeta components de donde se instalo desde el registry tiene que ser parity la documentation
+
+busca en el otro proyecto anterior teniamos un script para generar los .env files con los proyecto y conexio strings de la base de datos de neon buscalo asi /tmp/foldcn-neon-setup.YLVGKyao/setup.sh
+
+http://127.0.0.1:3001/docs/effect-ui-kit aqui te falta paridad con React, y como estamos en el ecosistema de de Effect UI esta muy bien los Commands pero segura mente tendremos otras secciones en parity con mutations y queries el ejemplo concreto de SignInEmail no es muy didactico ni tiene ejemplo de codigo debe ser como documentacion de referencia como lo es por ejemplo http://127.0.0.1:3001/docs/react/mutations/sign-in-email
+
+y debe estar organizado por ejemplo debe estar dentro la seccion Auth porque abran otras secciones como Settings Organization etc
+
+Metadata-only check confirmed the script exists and is owner-only executable. Contents not opened and no execution or database authorization inferred.
+
+
+### L13 — Real shadcn baseline and installed provenance
+
+Job-83 Nx built the real shadcn Storybook. Reference: `shadcn-ui-components-auth--sign-in-preview`; `embed=true` suppresses its auto-play so native required is measured on pristine fields. Jobs 86–87 observed empty email focuses correctly and reports the same native validation message; the initial ready geometry and actual class attributes came from Chromium, not approximations. The reference stylesheet and the Effect example `src/styles.css` are byte-identical (`cmp`); component classes were taken from the real Radix Nova rendering. The real example runs the locked shadcn CLI over the generated local `auth-view` item. App and Storybook both import `src/components/auth/` installed files, verified byte-identical to `registry/auth/`. Auth only composes SignIn and re-emits the existing milestone; users still reach the server-authorized account. The optional Remember me prop is enabled in the example but off in the visual fixture to match the shadcn fixture.
+
+Job-91 recorded the expected nonzero visual RED. Job-94 isolated separator orientation attribute mismatch (10px vs 1px), SVG mask rasterization and the Field invalid attribute (`""` vs `"true"`). Applied the reference DOM attributes and exact SVG geometry, preserved inactivity without dimming ready state, and removed the stale browser validation bubble from card-only screenshots after asserting its native text and focus. Job-95 passed installation byte checks, build, Story/Scene/Play, typecheck and Chromium on real installed Auth. Both actual story hierarchies are available locally; no deploy or changes to the shadcn reference source. Docs build job-89 and browser job-92 passed on the new hierarchy; the official mark is the first path of the Effect UI wordmark, shared with UI Kit. Final visual verification remains active.
+
+
+### L14 — Final local checks and remaining exact parity gap
+
+Independent static audit verified registry payloads, application and Storybook import paths, Auth event forwarding, inert preview controls, and server authorization boundary. Its addon focus finding reproduced in Chromium (exit 1), then passed after adding the focus command (job-100, exit 0). The checked Remember me path is exercised by the real login browser test. Docs events now describe the supplied Layer returning Accepted, old URLs redirect, and the Effect UI Kit registry route is explicitly ordered ahead of the generic Radix rewrite. The built distribution includes the rewritten assets. Job-98 verified all four installation tabs; job-104 passed workspace lint and the static Docs build; job-106 installed the HTTP registry item and compared all three editable files; job-107 passed isolated loopback inspector verification (dispatch off, no credentials in the trace). No production routing or Neon claim.
+
+Job-108: exact, unmasked Chromium comparison passed 10/12 pairs. Initial and required-focus states match in all four viewport/theme combinations. Invalid email differs by 5 pixels in light desktop and 30 in dark mobile. Job-110 verified matching geometry and shadow values and identified color interpolation differences before settling; root cause of remaining raster differences is not confirmed. The zero-difference gate remains red and no full pixel parity is claimed. The current scope assessed high (item 5); no new review lineage or replay of the original blocked capture. Work remains on the same local branch for human review; no push.
+
+### L15 — Authorization to finish the installed Sign In slice
+
+ok vamos con ello para considerar completo el slice de SignIn
+
+The independent explorer verified that the public Introduction and exact install snippets invite copying and editing in an app. It found no explicit license or grant for republishing those files in a different registry; the MIT license in Effect-TS/ui applies to the upstream headless package, not automatically to the separate styled files. No third-party snippets copied. Context7 confirmed remote registry dependency addresses are not resolved relative to their parent item. Registry graph RED: `node --test scripts/registry.test.ts` exit 1, `ENOENT` for the locally requested `auth-view.json`; prior builder ignored the output flag and did not describe the graph.
+
+T16 worker confirmed 32 light tokens, 31 dark tokens and 40 Tailwind mappings against the baseline; Card rendered five slots and both sizes. Job-112 GREEN: graph test, local CLI install, production item generation, strict typecheck and six byte comparisons passed. Job-113 passed example build, 3 native tests, real SQLite Chromium session test and a clean consumer CLI install of the six Auth/Card/theme files, including a local stylesheet edit. Job-115 passed Docs dark-mode and iframe interaction; strict screenshot gate still failed with 10/12 exact and invalid-email desktop differences of 5 pixels (light) and 9 (dark), within 5×3 pixels at the invalid email ring corner. The discrepancy remains unresolved; no threshold changed.
+
+Human asked whether source comments could give attribution. Attribution is compatible with no dependency or affiliation but does not establish a redistribution grant. Keep the untouched upstream app-copy vs downstream-registry distinction. No external code vendored at that point.
+
+### L16 — Permission to continue
+
+ya hable con el dueno del repo de effectcn y tenemos permiso continua
+
+The user confirmed redistribution permission from the owner. Retain upstream provenance comments; use no Effectcn runtime, install-time service, or registry namespace. Preserve the Nova appearance and credential boundaries.
+
+Canonical public `.md` pages each provided exactly one Installation source block. The five component snippets and class helper were vendored; the only changes were provenance, local imports, formatter and enforced private type syntax. The canonical Sign In composes the vendored builders with Nova classes. Credential fields use native field controls instead of the controlled Input wrapper so input events never put credential values in the model. Job-118 passed the expanded registry test (its RED showed the missing five dependencies), the real CLI install, typecheck, 3 native tests, build, Storybook build, real SQLite Chromium flow, and a clean CLI install of all 12 files with computed Nova light/dark styles and editable local override. Neither npm installs nor generated dependencies refer to Effectcn; the only links are provenance comments. Job-120 passed Docs (including parent theme propagation) and all 12 exact Storybook captures against the official Radix Nova reference: desktop/mobile × light/dark × ready/required-focus/invalid email. Pending and rejection are separately exercised through the fixture, not counted as exact screenshots. Initial final workspace lint (job-121) rejected the local wrapper name and a test variable shadowing; changed the import alias and test variable without behavior changes, then reinstalled Sign In. Independent verification matched the original snippet tokens (only mechanical adaptations), all 10 registry items, all 12 exact installed targets and Nova palette, and no runtime Effectcn URL. It found the clean consumer previously mounted Sign In even for the Auth item; the public probe now mounts the selected installed entry point and passed both variants. Job-124 found the live route’s mobile card 16 px wider than the reference due to its original 16 px horizontal padding. Browser RED showed 343 px vs 327 px with dark mode correct; job-125 passed both browser tests after using Nova’s 24 px gutter. Against the fresh production fixture, job-127 verified no differences in computed width, height, background, border, radius, shadow, foreground or font of shared controls across the four mode/viewport pairs. The app intentionally enables Remember me and omits inert preview actions, so whole-page pixel parity is not claimed for that route. Evidence: `examples/effect-ui-kit-example/.test-output/storybook-parity/` and `.test-output/example-vs-nova/`. Jobs 122 and 126 passed full workspace lint, formatting and the frozen lock; job-128 passed the final Storybook and static Docs build. The registry and real example work unit was committed as `e97e3da7` with Lefthook. Its committed-only native review at base `48a72707345189dffe160e485ce6cc2ffc22ed1e` stopped at preflight (`lens_context_budget_exceeded`; no authority created or consent requested). Provider says retrying exact evidence cannot succeed; smaller committed review candidates would be required. No replay or history rewrite. Job-131 confirmed the final rebuilt Storybook and Docs iframe: 12/12 exact card comparisons with zero changed pixels, and pending/rejection/acceptance behavior in Docs. No Neon connection, publication or extra auth flows.

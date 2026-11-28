@@ -62,12 +62,17 @@ export function ZaidanStory({
       const dark = document.documentElement.classList.contains("dark")
       const root = iframeDocument.documentElement
 
-      root.classList.toggle("dark", dark)
-      root.dataset["theme"] = dark ? "dark" : "light"
+      const mode = dark ? "dark" : "light"
+      if (normalizedBasePath === "/storybook/effect-ui-kit") {
+        root.dataset["mode"] = mode
+      } else {
+        root.classList.toggle("dark", dark)
+        root.dataset["theme"] = mode
+      }
     } catch {
       // Cross-origin embeds cannot be themed by mutating the iframe document.
     }
-  }, [])
+  }, [normalizedBasePath])
 
   useEffect(() => {
     syncTheme()

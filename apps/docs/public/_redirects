@@ -1,4 +1,6 @@
 /discord https://discord.gg/GKPC4npz8K 302
+/docs/effect-ui-kit/sign-in /docs/effect-ui-kit/components/auth/sign-in 301
+/docs/effect-ui/commands/sign-in-email /docs/effect-ui/commands/auth/sign-in-email 301
 
 /r/radix-vega/:name /r/styles/radix-vega/:name 200
 /r/radix-nova/:name /r/styles/radix-nova/:name 200
@@ -17,5 +19,6 @@
 /r/base-rhea/:name /r/styles/base-rhea/:name 200
 /r/base-sera/:name /r/styles/base-sera/:name 200
 /r/solid/:name /r/styles/solid/:name 200
+/r/effect-ui-kit/:name /r/styles/effect-ui-kit/:name 200
 /r/:style/:name /r/styles/radix-nova/:name 200
 /r/:name /r/radix-nova/:name 301

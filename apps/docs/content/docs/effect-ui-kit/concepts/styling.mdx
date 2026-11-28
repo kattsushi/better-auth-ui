@@ -1,0 +1,15 @@
+---
+title: Styling
+description: Customize the installed component with your own CSS.
+---
+
+## Radix Nova
+
+Installing Auth or Sign In brings in the Nova theme. Import its installed CSS files from your Tailwind entry point, after your Tailwind imports:
+
+```css
+@import "./styles/registry/tokens.css";
+@import "./styles/registry/nova.css";
+```
+
+`tokens.css` maps semantic tokens to Tailwind utilities; `nova.css` provides the Radix Nova palette. Nova is the default. Set `data-mode="light"` or `data-mode="dark"` on `<html>` independently of the optional `data-theme="nova"`. Edit the palette, installed component classes, or `sign-in.css` for local overrides without changing the SDK.
