@@ -10,17 +10,75 @@
   >
     <header class="sticky top-0 z-10 border-b bg-background">
       <div
-        class="mx-auto flex min-h-[74px] items-center gap-2.5 px-4 py-3 md:px-6"
+        class="mx-auto flex min-h-[74px] items-center justify-between gap-2 px-4 py-3 md:px-6"
       >
-        <svg class="size-5" fill="none" viewBox="0 0 60 45" aria-hidden="true">
-          <path
-            fill="currentColor"
-            fill-rule="evenodd"
-            clip-rule="evenodd"
-            d="M0 0H15V45H0V0ZM45 0H60V45H45V0ZM20 0H40V15H20V0ZM20 30H40V45H20V30Z"
-          />
-        </svg>
-        <span class="text-base">BETTER-AUTH. UI</span>
+        <div class="flex items-center gap-2.5">
+          <svg
+            class="size-5 shrink-0"
+            fill="none"
+            viewBox="0 0 60 45"
+            aria-hidden="true"
+          >
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              clip-rule="evenodd"
+              d="M0 0H15V45H0V0ZM45 0H60V45H45V0ZM20 0H40V15H20V0ZM20 30H40V45H20V30Z"
+            />
+          </svg>
+          <h1 class="text-base">BETTER-AUTH. UI</h1>
+        </div>
+        <div class="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            disabled
+            tabindex="-1"
+            aria-label="Organization"
+            class="flex items-center gap-1.5 rounded-lg p-2 text-sm font-medium opacity-50"
+          >
+            <span class="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                class="grid size-8 place-items-center rounded-full bg-muted text-muted-foreground"
+                >OR</span
+              >
+              <span class="leading-tight">Organization</span>
+            </span>
+            <svg
+              class="size-4 shrink-0 text-muted-foreground"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m7 10 5-5 5 5m-10 4 5 5 5-5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            disabled
+            tabindex="-1"
+            aria-label="Account"
+            class="grid size-8 place-items-center rounded-full bg-muted text-muted-foreground"
+          >
+            <svg
+              class="size-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 21v-2a7 7 0 0 0-7-7h-2a7 7 0 0 0-7 7v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
     <main id="app" class="my-auto flex justify-center p-4 md:p-6"></main>

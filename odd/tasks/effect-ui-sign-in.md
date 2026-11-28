@@ -48,6 +48,9 @@ Verification: Bun/Nx, Effect UI Vitest, real shadcn CLI, Playwright Chromium; Ne
 - S38: “el example http://127.0.0.1:3100/auth/sign-in aun no es parity con shadcn example tambien corre el example de shadcn para que puedas compararlo”.
 - S39: “tienes que usar los componentes que estamos documentado y vamos anadiendo la funcionalidad a medida que el slice es completado y despues mas adelante con el resto de features”.
 
+- S40: “ok arregla para que pase el review”.
+- S41: “[Image#14] aun no veo la paridad, el remember me no esta en shadcn ...”.
+
 ## Tasks
 
 - T1 — S1–S4, S9 — Inline + read-only explorer: baseline, historical inventory and preset — done (L2–L4).
@@ -74,6 +77,10 @@ Verification: Bun/Nx, Effect UI Vitest, real shadcn CLI, Playwright Chromium; Ne
 - T19 — S37 — Split local registry work without publishing — four units `29e820c4`, `1fc7ce15`, `695f89cf`, `2e5adba5`, identical final tree; reviews await the configured `review-risk` model.
 - T20 — S38 — Compare both running real examples in Chromium — verified in L17.
 - T21 — S38–S39 — Correct the live Effect example through installed documented components — build, native/browser tests, real-route comparison and workspace lint verified (L17); native review separate.
+
+- T22 — S38–S41 — Reproduce the live example composition using installed components; no Remember me in the actual example, render unsupported actions as inert controls and keep email/password the only functional flow — real route, Docs build, registry, tests and lint verified (L18). Native review and strict legacy screenshots tracked separately.
+- T23 — S40 — User configured reviewer routing; shell `review-22c8a5123dcadb19` approved and acknowledged. Docs `review-0f882527482290b0` approved with non-blocking advice; acknowledgement pending exact frozen target after provider returned binding drift.
+- T24 — S28–S29 — Stabilize the separate strict legacy Storybook invalid-state raster probe without weakening its zero-difference threshold — unresolved; see L18.
 
 ## Log
 
@@ -337,3 +344,17 @@ Job-136 split the local tip into four commits with normal hooks. `695f89cf` has 
 Job-133 isolated startup failed because Cloudflare's TypeScript config loader requires Node rather than Bun. Job-134 runs the actual React example with Node, an empty environment directory, synthetic values and no reachable DB. Job-135 captured both real pages (3000 and 3100, HTTP 200), with browser auth requests intercepted before reaching a backend. The real React route uses Username, enabled extra auth methods, and a header; it is not the standalone Storybook canvas. The Effect fixture had no header, p-6 on mobile, and a stale dark background on the running server. Browser RED reproduced the layout difference (327 vs 343 CSS px). Implemented the branded shell, responsive p-4/md:p-6 gutter, 75 px header, and centered Auth below it with Nova background tokens. The mounted Auth import and email/password flow were unchanged. Job-137 passed build, types, 3 native tests, 2 real Chromium tests with SQLite, and the registry graph. Job-139 compared both refreshed routes in all four viewport/mode combinations and matched header height, exact horizontal card position and width, card center, page and card colors, and initial required focus. The full screenshots still differ: shadcn enables Username and additional auth methods and header actions; Effect implements only email/password and includes Remember me. Never claim full-route pixel parity or enable the rest before their slices. Before/after screenshots and pixel masks: `examples/effect-ui-kit-example/.test-output/real-examples/`.
 
 Screenshot inspection exposed a second in-scope bug: the installed Remember me indicator drew a check even when its accessible state was unchecked. Chromium RED reproduced it. Restored the upstream state utility `data-[unchecked]:hidden` in the Nova class override, then used the real CLI to reinstall. Job-141 passed the graph, types, 3 native tests, build and 2 browser tests; the indicator now follows the actual checked state. Job-143 refreshed the four real-route captures and their binary RGB masks; exact full-viewport differences remain (48,088 desktop light, 175,252 desktop dark, 46,872 mobile light, 159,071 mobile dark). The different card heights and shadcn-only controls are visible in the captures; the high dark counts include contrasting card/background areas. Job-142 passed workspace Oxlint, Oxfmt and `git diff --check`.
+
+### L18 — Live-reference composition correction and review routing
+
+ok arregla para que pase el review ademas [Image#14] aun no veo la paridad, el remember me no esta en shadcn ...
+
+Routing decision: “No tocar la configuración global”. No read or write of the global routing store; no disabled review. Preserve the email/password route as the only functional flow; the reference-only actions are inert in the real example, and the installed component keeps the documented opt-in Remember me for consumers who need it.
+
+ya coloque models a los reviewers reintenta
+
+Fresh native STATUS reoffered the two shell reviewer slots. They ran, approved and acknowledged `review-22c8a5123dcadb19` (`0e9d0f9a`). The two findings were informational, not corrections. Docs `review-0f882527482290b0` ran all three slots and returned approval plus five informational findings; the coordinator then refused acknowledgement (`binding-drift` because HEAD includes the later shell commit). A fresh bound status selected the newer range rather than offering acknowledgement. No restart, checkout during active implementation, or replay. The original pre-split large registry candidate remains out of budget; no receipt is inferred for its smaller successors.
+
+T22 worker RED showed missing actions/header and visible Remember me; its scoped GREEN and parent job-145 passed all four example checks, plus actual shadcn CLI reinstall, canonical byte agreement, build, types, full native tests, and registry graph. The installed Auth now uses the additive `exampleLayout` for the live route. All six non-email actions are inert; the older preview and the explicit Remember me option are unchanged. Independent source verification confirmed no auth transport/state/feature activation changes. Job-148 compared real routes on ports 3000 and 3100 with settled headers. Exact agreement across four settings on action order, card position and 551.5 CSS px height, width, header height and background; no Remember me, intact native email focus, and no request from inert controls in the Effect example. Pixel diffs remain: 10,620 desktop light, 13,447 desktop dark, 12,134 mobile light and 14,958 mobile dark. Email vs Username, devtools and inert header/details differ visually. Artifacts: `.test-output/real-examples/composition.json` and the PNG pairs/diffs. No cross-route real React authentication or Neon connection.
+
+Job-150 passed workspace lint, registry/typecheck/build and Chromium after equivalent lint-only changes. Job-149 passed Storybook and static Docs builds; job-152 passed the actual Docs iframe preview and native checks but exact legacy raster had 9/12 zero-difference pairs (invalid desktop light 5 pixels, dark 9, mobile dark 30). Those intermittent corner differences were already seen before this live-only layout in L14/L15. Explicit CSS readiness probes timed out on the dark reference; verified matching light computed geometry/color and discarded the unsuccessful probe completely. The original comparator and zero-difference threshold are unchanged. Do not report strict legacy pixels green for this run.

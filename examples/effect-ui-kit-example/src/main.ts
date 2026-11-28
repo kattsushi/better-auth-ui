@@ -16,7 +16,7 @@ function start() {
   syncTheme()
   dark.addEventListener("change", syncTheme)
   const client = createAuthClient()
-  const app = BrowserHost.mount(Auth, { rememberMe: true }, root, {
+  const app = BrowserHost.mount(Auth, { exampleLayout: true }, root, {
     onEmit: () => {
       window.location.assign("/settings/account")
     }

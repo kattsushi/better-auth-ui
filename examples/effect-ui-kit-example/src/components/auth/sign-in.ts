@@ -38,7 +38,8 @@ export const SignInMessage = UiSchema.TaggedEnum({
 
 export const SignInProps = Schema.Struct({
   rememberMe: Schema.optional(Schema.Boolean),
-  previewLayout: Schema.optional(Schema.Boolean)
+  previewLayout: Schema.optional(Schema.Boolean),
+  exampleLayout: Schema.optional(Schema.Boolean)
 })
 
 export const SignInEvent = UiSchema.TaggedEnum({ SignedIn: {} })
@@ -152,7 +153,8 @@ export const SignIn = Html.component({
         : $.model
   },
   view: (h, model) => {
-    const { previewLayout, rememberMe } = h.props
+    const { exampleLayout, previewLayout, rememberMe } = h.props
+    const showAccountLayout = exampleLayout || previewLayout
     const disabled = model.status !== "idle"
     const pending = model.status === "pending"
     const { emailError, passwordError } = model
@@ -200,16 +202,71 @@ export const SignIn = Html.component({
             }),
             h.circle.attrs({ cx: "12", cy: "12", r: "3" })
           )
-    const providers = [
+    const githubIcon = h.svg
+      .attrs({ viewBox: "0 0 24 24", "aria-hidden": "true" })
+      .children(
+        h.path.attrs({
+          fill: "currentColor",
+          d: "M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+        })
+      )
+    const exampleIcon = (paths: readonly string[]) =>
+      h.svg
+        .attrs({
+          viewBox: "0 0 24 24",
+          fill: "none",
+          stroke: "currentColor",
+          "stroke-width": "2",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+          "aria-hidden": "true"
+        })
+        .children(...paths.map((path) => h.path.attr("d", path)))
+    const exampleMethods = [
       [
-        "GitHub",
-        h.svg.attrs({ viewBox: "0 0 24 24", "aria-hidden": "true" }).children(
-          h.path.attrs({
-            fill: "currentColor",
-            d: "M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
-          })
-        )
+        "Magic Link",
+        exampleIcon([
+          "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+          "m22 6-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 6"
+        ])
       ],
+      [
+        "Email Code",
+        exampleIcon([
+          "M14.5 9.5h.01",
+          "M17.815 14a6.5 6.5 0 1 0-7.63-7.63.53.53 0 0 1-.142.29l-7.75 7.75A1 1 0 0 0 2 15.12V21a1 1 0 0 0 1 1h5.88a1 1 0 0 0 .71-.29L11 20v-2h2a1 1 0 0 0 1-1v-2h2l1.815-1z"
+        ])
+      ],
+      [
+        "Passkey",
+        exampleIcon([
+          "M12 11v2",
+          "M15.78 21.2c.2-1.04.72-2.7.72-5.7v-4a4.5 4.5 0 0 0-9 0v2",
+          "M2 12a10 10 0 0 1 18-6",
+          "M2 16h.01",
+          "M21.8 16c.2-2 .131-5.354 0-6",
+          "M5 19.5c.5-1.5 1-3.5 1-5.5v-2",
+          "M9 22c1-2 1.5-3.5 1.5-6",
+          "M12.5 22c.5-1.5 1-3.5 1-6"
+        ])
+      ]
+    ] as const
+    // No KitButton event wiring for actions that are only visual placeholders.
+    const placeholder = (provider: string, icon: typeof githubIcon) =>
+      h.button
+        .attrs({
+          type: "button",
+          "aria-disabled": "true",
+          disabled: exampleLayout ? "" : undefined,
+          tabindex: exampleLayout ? "-1" : undefined,
+          "data-slot": "button",
+          "data-variant": "outline",
+          "data-size": "default"
+        })
+        .class(nova.provider, exampleLayout && "disabled:opacity-100!")
+        .children(icon, copy.continueWith.replace("{{provider}}", provider))
+    const providers = [
+      ["GitHub", githubIcon],
       [
         "Google",
         h.svg.attrs({ viewBox: "0 0 16 16", "aria-hidden": "true" }).children(
@@ -481,11 +538,16 @@ export const SignIn = Html.component({
                               h.path.attr("d", "M21 12a9 9 0 1 1-6.219-8.56")
                             ),
                         copy.signIn
-                      )
+                      ),
+                    ...(exampleLayout
+                      ? exampleMethods.map(([method, icon]) =>
+                          placeholder(method, icon)
+                        )
+                      : [])
                   )
                 )
             ),
-          previewLayout &&
+          showAccountLayout &&
             h.div
               .attr("data-slot", "field-separator")
               .class(nova.separator)
@@ -502,30 +564,29 @@ export const SignIn = Html.component({
                   .class(nova.separatorText)
                   .children(copy.or)
               ),
-          previewLayout &&
-            h.div.class("gap-3 flex flex-col").children(
-              ...providers.map(([provider, icon]) =>
-                h.button
-                  .attrs({
-                    type: "button",
-                    "aria-disabled": "true",
-                    "data-slot": "button",
-                    "data-variant": "outline",
-                    "data-size": "default"
-                  })
-                  .class(nova.provider)
-                  .children(
-                    icon,
-                    copy.continueWith.replace("{{provider}}", provider)
-                  )
+          showAccountLayout &&
+            h.div
+              .class("gap-3 flex flex-col")
+              .children(
+                ...(exampleLayout
+                  ? [placeholder("GitHub", githubIcon)]
+                  : providers.map(([provider, icon]) =>
+                      placeholder(provider, icon)
+                    ))
               )
-            )
         ),
-        previewLayout &&
+        showAccountLayout &&
           h.div.class("flex flex-col gap-3 items-center w-full mt-4").children(
             h.a
-              .attrs({ role: "link", "aria-disabled": "true" })
-              .class("self-center text-sm underline-offset-4 hover:underline")
+              .attrs({
+                role: "link",
+                "aria-disabled": "true",
+                tabindex: exampleLayout ? "-1" : undefined
+              })
+              .class(
+                "self-center text-sm underline-offset-4 hover:underline",
+                exampleLayout && "pointer-events-none"
+              )
               .children(copy.forgotPasswordLink),
             h.p
               .attr("data-slot", "field-description")
@@ -534,8 +595,15 @@ export const SignIn = Html.component({
                 copy.needToCreateAnAccount,
                 " ",
                 h.a
-                  .attrs({ role: "link", "aria-disabled": "true" })
-                  .class("underline underline-offset-4")
+                  .attrs({
+                    role: "link",
+                    "aria-disabled": "true",
+                    tabindex: exampleLayout ? "-1" : undefined
+                  })
+                  .class(
+                    "underline underline-offset-4",
+                    exampleLayout && "pointer-events-none"
+                  )
                   .children(copy.signUp)
               )
           )

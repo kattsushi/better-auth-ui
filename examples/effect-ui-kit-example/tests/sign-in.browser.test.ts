@@ -1,6 +1,11 @@
+import { SignInEmail } from "@better-auth-ui/effect-ui"
+import { HtmlLocator, HtmlPlay, HtmlScene } from "@effect/ui/html/testing"
+import { Locator, TestHost } from "@effect/ui/testing"
+import { Effect, Layer } from "effect"
 import { chromium } from "playwright"
 import { expect, it } from "vitest"
 import { fixture, startExample } from "../server/example"
+import { SignIn } from "../src/components/auth/sign-in"
 
 it("denies anonymous and invalid credentials, then persists the authenticated session on reload", async () => {
   const example = await startExample({ port: 0, database: "fixture" })
@@ -39,11 +44,6 @@ it("denies anonymous and invalid credentials, then persists the authenticated se
         await email.evaluate((field) => field === document.activeElement)
       ).toBe(true)
       expect(await page.getByRole("alert").count()).toBe(0)
-      const rememberMe = page.getByRole("checkbox", { name: "Remember me" })
-      const indicator = rememberMe.locator('[data-slot="checkbox-indicator"]')
-      expect(await rememberMe.isChecked()).toBe(false)
-      expect(await indicator.isVisible()).toBe(false)
-      expect(await rememberMe.getAttribute("data-slot")).toBe("checkbox")
       await email.fill("invalid-email")
       const invalidEmail = page.getByText(
         "Please enter a valid email address",
@@ -83,8 +83,6 @@ it("denies anonymous and invalid credentials, then persists the authenticated se
         (await page.request.get(account, { maxRedirects: 0 })).status()
       ).toBe(303)
       await password.fill(fixture.password)
-      await rememberMe.check()
-      expect(await indicator.isVisible()).toBe(true)
       await page.getByRole("button", { name: "Sign In", exact: true }).click()
       await page.waitForURL(account)
       await page
@@ -107,6 +105,130 @@ it("denies anonymous and invalid credentials, then persists the authenticated se
     await example.close()
   }
 }, 30_000)
+
+it("shows the real example composition without activating unsupported actions", async () => {
+  const example = await startExample({ port: 0, database: "fixture" })
+  try {
+    const executablePath = process.env["CHROMIUM_PATH"]
+    const browser = await chromium.launch(
+      executablePath ? { executablePath } : {}
+    )
+    try {
+      const page = await browser.newPage()
+      const signIn = new URL("/auth/sign-in", example.origin).href
+      await page.goto(signIn)
+      const email = page.getByLabel("Email", { exact: true })
+      await email.fill(fixture.email)
+      await page.getByLabel("Password", { exact: true }).fill(fixture.password)
+      const card = page.locator('[data-slot="card"]')
+      const actions = card.getByRole("button").or(card.getByRole("link"))
+      expect
+        .soft(await actions.allTextContents())
+        .toEqual([
+          "",
+          "Sign In",
+          "Continue with Magic Link",
+          "Continue with Email Code",
+          "Continue with Passkey",
+          "Continue with GitHub",
+          "Forgot password?",
+          "Sign Up"
+        ])
+      expect
+        .soft(await card.getByRole("checkbox", { name: "Remember me" }).count())
+        .toBe(0)
+      expect(await email.getAttribute("type")).toBe("email")
+      expect(await email.getAttribute("required")).not.toBeNull()
+
+      const header = page.getByRole("banner")
+      const placeholders = [
+        header.getByRole("button", { name: "Organization" }),
+        header.getByRole("button", { name: "Account" }),
+        ...["Magic Link", "Email Code", "Passkey", "GitHub"].map((method) =>
+          card.getByRole("button", { name: `Continue with ${method}` })
+        ),
+        card.getByRole("link", { name: "Forgot password?" }),
+        card.getByRole("link", { name: "Sign Up" })
+      ]
+      await page.evaluate(() => {
+        document.addEventListener(
+          "submit",
+          (event) => {
+            document.body.dataset["submitted"] = "true"
+            event.preventDefault()
+          },
+          { capture: true }
+        )
+      })
+      const requests: string[] = []
+      page.on("request", (request) => requests.push(request.method()))
+      for (const placeholder of placeholders) {
+        expect(await placeholder.count()).toBe(1)
+        expect(await placeholder.isVisible()).toBe(true)
+        expect(await placeholder.isDisabled()).toBe(true)
+        expect(await placeholder.getAttribute("href")).toBeNull()
+        expect(await placeholder.getAttribute("tabindex")).toBe("-1")
+        if ((await placeholder.getAttribute("role")) !== "link") {
+          expect(await placeholder.getAttribute("type")).toBe("button")
+        }
+        await placeholder.dispatchEvent("click")
+      }
+      expect(
+        await page.locator("body").getAttribute("data-submitted")
+      ).toBeNull()
+      expect(await page.getByRole("menu").count()).toBe(0)
+      expect(page.url()).toBe(signIn)
+      expect(requests).toEqual([])
+    } finally {
+      await browser.close()
+    }
+  } finally {
+    await example.close()
+  }
+}, 30_000)
+
+it("preserves the default and Storybook preview without the example layout", () =>
+  expect(
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const rememberMe = HtmlLocator.role("checkbox")
+          const github = HtmlLocator.role("button", {
+            name: "Continue with GitHub"
+          })
+          const standard = yield* HtmlScene.make(SignIn, {})
+          standard.expect(rememberMe).toBeAbsent().expect(github).toBeAbsent()
+
+          const preview = yield* HtmlPlay.make(SignIn, {
+            previewLayout: true,
+            rememberMe: true
+          })
+          yield* preview.expect(github).toExist()
+          yield* preview.expect(Locator.text("Remember me")).toExist()
+          yield* preview
+            .expect(
+              HtmlLocator.role("button", { name: "Continue with Google" })
+            )
+            .toExist()
+          yield* preview
+            .expect(
+              HtmlLocator.role("button", { name: "Continue with Passkey" })
+            )
+            .toBeAbsent()
+          yield* preview.expect(rememberMe).toBeChecked(false)
+          yield* preview.click(rememberMe)
+          yield* preview.expect(rememberMe).toBeChecked()
+        })
+      ).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            TestHost.layer(),
+            SignInEmail.toLayer(() => Effect.die("Unexpected sign-in"))
+          )
+        )
+      )
+    )
+  ).resolves.toBeUndefined())
 
 it("matches the real Nova shell, mobile gutter, and dark palette", async () => {
   const example = await startExample({ port: 0, database: "fixture" })
@@ -137,7 +259,9 @@ it("matches the real Nova shell, mobile gutter, and dark palette", async () => {
         mode: "dark"
       })
       const header = page.getByRole("banner")
-      expect(await header.innerText()).toBe("BETTER-AUTH. UI")
+      expect(
+        await header.getByText("BETTER-AUTH. UI", { exact: true }).isVisible()
+      ).toBe(true)
       const [cardBox, headerBox] = await Promise.all([
         card.boundingBox(),
         header.boundingBox()
