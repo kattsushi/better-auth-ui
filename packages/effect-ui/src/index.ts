@@ -23,6 +23,15 @@ export {
 
 export { SignUpEmail, SignUpOutcome, signUpEmailLayer } from "./sign-up-email"
 
+export {
+  SendVerificationOtp,
+  SendVerificationOtpOutcome,
+  VerifyEmailOtp,
+  VerifyEmailOtpOutcome,
+  sendVerificationOtpLayer,
+  verifyEmailOtpLayer
+} from "./verify-email-otp"
+
 export const SignInFailure = Schema.Literals([
   "credentials",
   "rateLimited",
