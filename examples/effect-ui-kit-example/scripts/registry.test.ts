@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 
 const builder = fileURLToPath(new URL("./build-registry.ts", import.meta.url))
 
-await test("Auth installs Sign In and its Nova foundation without duplicate files", async () => {
+await test("Auth and standalone Sign Out install the exact files without duplicate targets", async () => {
   const output = await mkdtemp(join(tmpdir(), "effect-ui-registry-test-"))
   try {
     const result = spawnSync(process.execPath, [builder, "--local", output], {
@@ -56,8 +56,14 @@ await test("Auth installs Sign In and its Nova foundation without duplicate file
       (await read("cn")).files.map(({ target }) => target),
       ["~/src/components/lib/cn.ts"]
     )
-    const targets = new Set<string>()
-    for (const name of [
+    const signOut = await read("sign-out")
+    assert.equal(signOut.registryDependencies, undefined)
+    assert.deepEqual(
+      signOut.files.map(({ path, target }) => [path, target]),
+      [["auth/sign-out.ts", "~/src/components/auth/sign-out.ts"]]
+    )
+    const names = [
+      "sign-out",
       "auth-view",
       "sign-in",
       "nova",
@@ -68,7 +74,13 @@ await test("Auth installs Sign In and its Nova foundation without duplicate file
       "checkbox",
       "separator",
       "cn"
-    ]) {
+    ]
+    assert.deepEqual(
+      (await readdir(output)).sort(),
+      names.map((name) => `${name}.json`).sort()
+    )
+    const targets = new Set<string>()
+    for (const name of names) {
       for (const { path, target, content } of (await read(name)).files) {
         assert.ok(target.startsWith("~/src/"), target)
         assert.ok(!targets.has(target), `Duplicate install target: ${target}`)
@@ -89,7 +101,7 @@ await test("Auth installs Sign In and its Nova foundation without duplicate file
         )
       }
     }
-    assert.equal(targets.size, 12)
+    assert.equal(targets.size, 13)
   } finally {
     await rm(output, { recursive: true })
   }

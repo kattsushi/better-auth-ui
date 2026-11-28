@@ -15,6 +15,7 @@ export const fixture = {
 
 export const hostname = "127.0.0.1"
 const signInPath = "/auth/sign-in"
+const signOutPath = "/auth/sign-out"
 const accountPath = "/settings/account"
 
 async function setupAuth(database: "fixture" | "neon", origin: string) {
@@ -34,7 +35,11 @@ async function setupAuth(database: "fixture" | "neon", origin: string) {
       secret,
       database: sqlite ?? (await openNeon(process.env)),
       emailAndPassword: { enabled: true, disableSignUp: true },
-      advanced: { cookiePrefix: "better-auth-effect-example" },
+      advanced: {
+        cookiePrefix: "better-auth-effect-example",
+        // Better Auth otherwise skips origin validation under the test runner.
+        ...(database === "fixture" ? { disableOriginCheck: false } : {})
+      },
       logger: { disabled: true }
     } satisfies BetterAuthOptions
     if (sqlite) {
@@ -54,8 +59,8 @@ async function setupAuth(database: "fixture" | "neon", origin: string) {
   }
 }
 
-async function assets(path: string) {
-  if (path === signInPath) {
+async function assets(path: string, fixtureMode: boolean) {
+  if (path === signInPath || (fixtureMode && path === signOutPath)) {
     return new Response(
       await readFile(new URL("../dist/index.html", import.meta.url), "utf8"),
       {
@@ -106,6 +111,7 @@ export async function startExample(options: {
   if (!address || typeof address === "string")
     throw new Error("Missing HTTP listener")
   const origin = `http://${hostname}:${String(address.port)}`
+  const fixtureMode = options.database === "fixture"
   try {
     const { auth, close } = await setupAuth(
       options.database,
@@ -114,7 +120,9 @@ export async function startExample(options: {
     handle = async (request) => {
       const path = new URL(request.url).pathname
       if (
-        (request.method === "POST" && path === "/api/auth/sign-in/email") ||
+        (request.method === "POST" &&
+          (path === "/api/auth/sign-in/email" ||
+            (fixtureMode && path === "/api/auth/sign-out"))) ||
         (request.method === "GET" && path === "/api/auth/get-session")
       )
         return auth.handler(request)
@@ -128,8 +136,11 @@ export async function startExample(options: {
             headers: { ...headers, Location: signInPath }
           })
         }
+        const signOutLink = fixtureMode
+          ? `<a href="${signOutPath}">Sign Out</a>`
+          : ""
         return new Response(
-          '<!doctype html><html lang="en"><meta charset="utf-8"><title>Account</title><h1>Account</h1></html>',
+          `<!doctype html><html lang="en"><meta charset="utf-8"><title>Account</title><h1>Account</h1>${signOutLink}</html>`,
           {
             headers: { ...headers, "Content-Type": "text/html; charset=utf-8" }
           }
@@ -140,7 +151,9 @@ export async function startExample(options: {
           status: 303,
           headers: { Location: signInPath }
         })
-      return (await assets(path)) ?? new Response(null, { status: 404 })
+      return (
+        (await assets(path, fixtureMode)) ?? new Response(null, { status: 404 })
+      )
     }
     return {
       origin,

@@ -32,7 +32,11 @@ if (dev) {
         strictPort: true,
         proxy: {
           "^/api/auth(?:/|$)": backend.origin,
-          "^/settings/account$": backend.origin
+          "^/settings/account$": backend.origin,
+          // Keep the Vite SPA fallback from serving the fixture-only route.
+          ...(database === "fixture"
+            ? {}
+            : { "^/auth/sign-out/?(?:\\?|$)": backend.origin })
         }
       }
     })
