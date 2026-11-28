@@ -8,6 +8,7 @@ export default defineConfig({
     lib: {
       entry: {
         index: "src/index.ts",
+        credentials: "src/credentials.ts",
         // Published so third-party plugins can `declare module` against the
         // same module identity the built-in plugins augment.
         "lib/view-paths": "src/lib/view-paths.ts",

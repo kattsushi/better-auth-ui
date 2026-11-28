@@ -32,6 +32,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./credentials": {
+      "src": "./src/credentials.ts",
+      "types": "./dist/credentials.d.ts",
+      "import": "./dist/credentials.js"
+    },
     "./lib/view-paths": {
       "src": "./src/lib/view-paths.ts",
       "types": "./dist/lib/view-paths.d.ts",
