@@ -1,0 +1,27 @@
+---
+title: Sign In
+description: An editable email and password form for Effect UI Kit.
+---
+
+## Preview
+
+<ZaidanStory
+  storyId="effect-ui-kit-authentication--sign-in"
+  basePath="/storybook/effect-ui-kit"
+  title="Effect UI Kit Sign In Storybook"
+  height={480}
+/>
+
+Try any synthetic email address and a test password of at least eight characters. Storybook controls select rejection, pending, or acceptance. The story does not create a session or call an auth server.
+
+## Install the component
+
+First make the workspace SDK available to your consumer. With Docs running locally on port 3001, use the shadcn CLI with the installer URL from this checkout:
+
+```bash
+bunx shadcn@4.19.0 add http://127.0.0.1:3001/r/effect-ui-kit/sign-in.json
+```
+
+Import the installed `src/components/auth/sign-in.css` alongside your Tailwind stylesheet. Use the neutral Radix Nova theme or provide equivalent semantic color and radius tokens. Edit the TypeScript view and its stylesheet directly; the [SDK Layer](/docs/effect-ui) stays unchanged.
+
+Provide `signInEmailLayer(createAuthClient())` when you mount `SignIn`. The `SignedIn` event lets the app navigate to a page protected by Better Auth on the server.

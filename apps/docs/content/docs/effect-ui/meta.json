@@ -1,0 +1,6 @@
+{
+  "title": "Effect UI",
+  "description": "Typed Commands and Layers",
+  "root": true,
+  "pages": ["index"]
+}

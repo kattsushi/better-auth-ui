@@ -1,0 +1,6 @@
+{
+  "title": "Effect UI Kit",
+  "description": "Editable components for Effect UI",
+  "root": true,
+  "pages": ["index", "sign-in"]
+}

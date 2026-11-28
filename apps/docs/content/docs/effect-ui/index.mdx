@@ -1,0 +1,21 @@
+---
+title: Effect UI
+description: Add Better Auth email and password sign-in to an Effect UI app.
+---
+
+## Connect the SDK
+
+`@better-auth-ui/effect-ui` is the CSS-free integration for Effect UI. It exposes the typed `SignInEmail` Command and a Layer for the vanilla Better Auth client. Use a same-origin Better Auth handler.
+
+```ts
+import { signInEmailLayer } from "@better-auth-ui/effect-ui"
+import { createAuthClient } from "better-auth/client"
+
+const credentials = signInEmailLayer(createAuthClient())
+```
+
+Provide `credentials` to the component Layer before mounting it. The Command returns acceptance or a typed rejection, not a user, token, cookie, or server error body. Verify authorization on the server using the incoming request's session; a successful client event is not authorization.
+
+## Supported flow
+
+This preview covers email and password Sign In. The SDK is available in the workspace; a public package is not part of this preview. For editable UI, see [Effect UI Kit](/docs/effect-ui-kit).
