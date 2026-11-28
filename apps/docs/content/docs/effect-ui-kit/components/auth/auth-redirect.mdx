@@ -1,0 +1,133 @@
+---
+title: <AuthRedirect />
+description: Check session status and let your app decide where to navigate next.
+---
+
+## Preview
+
+These previews supply a synthetic Layer with fixed status outcomes (or a check that never settles). They do not contact an auth server or provider, create sessions, or navigate.
+
+### Pending
+
+<ZaidanStory
+  storyId="effect-ui-kit-auth-redirect--pending"
+  basePath="/storybook/effect-ui-kit"
+  title="Auth Redirect pending"
+  height={160}
+/>
+
+### Signed in
+
+<ZaidanStory
+  storyId="effect-ui-kit-auth-redirect--signed-in"
+  basePath="/storybook/effect-ui-kit"
+  title="Auth Redirect signed in"
+  height={160}
+/>
+
+### Anonymous
+
+<ZaidanStory
+  storyId="effect-ui-kit-auth-redirect--anonymous"
+  basePath="/storybook/effect-ui-kit"
+  title="Auth Redirect anonymous"
+  height={160}
+/>
+
+### Unavailable
+
+<ZaidanStory
+  storyId="effect-ui-kit-auth-redirect--unavailable"
+  basePath="/storybook/effect-ui-kit"
+  title="Auth Redirect unavailable"
+  height={160}
+/>
+
+The component renders no visible UI after a signed-in or anonymous result. The preview displays the emitted intent instead of navigating. When the check is unavailable, the component stays put, shows “Could not check your session.” as an alert, and emits no event. A failed check is not evidence that the user is signed out.
+
+## Installation
+
+<Tabs items={["npm", "pnpm", "yarn", "bun"]}>
+<Tab value="npm">
+
+```bash
+npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/auth-redirect.json
+```
+
+</Tab>
+<Tab value="pnpm">
+
+```bash
+pnpm dlx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/auth-redirect.json
+```
+
+</Tab>
+<Tab value="yarn">
+
+```bash
+yarn dlx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/auth-redirect.json
+```
+
+</Tab>
+<Tab value="bun">
+
+```bash
+bunx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/auth-redirect.json
+```
+
+</Tab>
+</Tabs>
+
+## Usage
+
+The CLI installs app-owned source at `src/components/auth/auth-redirect.ts`. The component runs the [SessionStatus SDK command](/docs/effect-ui/commands/auth/session) once per mount and shows a centered spinner while the check is pending. Provide the real `sessionStatusLayer` with your Better Auth client and handle navigation in your app:
+
+```ts
+import { sessionStatusLayer } from "@better-auth-ui/effect-ui"
+import { BrowserHost } from "@effect/ui/html"
+import { createAuthClient } from "better-auth/client"
+import { Effect, Fiber, Layer } from "effect"
+import { AuthRedirect } from "@/components/auth/auth-redirect"
+
+const authClient = createAuthClient()
+
+function mountAuthRedirect(
+  root: HTMLElement,
+  destinationFor: (intent: "Continue" | "SignIn") => string
+) {
+  const app = BrowserHost.mount(AuthRedirect, {}, root, {
+    onEmit: ({ _tag }) => window.location.replace(destinationFor(_tag))
+  }).pipe(Layer.provide(sessionStatusLayer(authClient)))
+
+  const fiber = Effect.runFork(Layer.launch(app))
+  return () => Effect.runFork(Fiber.interrupt(fiber))
+}
+```
+
+Have `destinationFor` return only validated, allowlisted local destinations; never pass a raw query parameter to `location.replace`. Use the returned cleanup when you unmount. Independently authorize protected routes and requests on the server: a continuation intent is not a guard.
+
+The Effect Kit example enables `/auth/redirect` only in its disposable local fixture. For `Continue`, the app allows only the local Account route as the destination. For `SignIn`, it goes to Sign In with a validated return to the continuation route, where it checks the session again. This is app routing, not behavior installed by the CLI.
+
+The Nova shadcn example's actual `/auth/redirect` route also shows a centered spinner while pending and supports continuation, including a return to the redirect route after sign-in. Nova handles navigation in the component; Effect emits intents for the app to act on and deliberately does not navigate on an unavailable check. Nova has no dedicated AuthRedirect story, so the previews do not establish visual parity. Provider callbacks and auth error routes are separate flows.
+
+## Props
+
+<TypeTable type={{
+  className: {
+    type: "string",
+    description: "Optional classes appended to the pending spinner and unavailable alert."
+  }
+}} />
+
+## Events
+
+<TypeTable type={{
+  Continue: {
+    type: '{ _tag: "Continue" }',
+    description: "Emitted when the check returns signedIn. Carries no payload."
+  },
+  SignIn: {
+    type: '{ _tag: "SignIn" }',
+    description: "Emitted when the check returns anonymous. Carries no payload."
+  }
+}} />
