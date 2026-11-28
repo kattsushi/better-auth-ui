@@ -134,7 +134,11 @@ The request gives the same acknowledgement for an eligible, unknown, or
 passwordless address, without claiming email delivery. Recovery rejects
 requests carrying this fixture's auth cookies, even stale ones. A successful
 reset updates an existing password account, verifies its email, and revokes
-its previous sessions without issuing one. The UI is not wired to this flow yet.
+its previous sessions without issuing one. A consumed code cannot authorize
+another reset. These routes accept at most 4 KiB of JSON and allow 2 seconds to
+read the body. Oversize and timed-out reads return generic 413 and 408 responses,
+respectively, before using the shared verification queue. The UI is not wired
+to this flow yet.
 
 From the repository root, run the isolated HTTP proof:
 

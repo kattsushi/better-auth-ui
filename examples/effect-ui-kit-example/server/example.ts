@@ -350,13 +350,14 @@ export async function startExample(options: {
       const url = new URL(request.url)
       const path = url.pathname
       if (recoveryEligible && isRecoveryPath(path)) {
-        const runRecovery = () =>
-          handleFixtureRecovery(request, url, {
-            origin,
-            authCookiePrefix,
-            dispatch: (input) => auth.handler(input)
-          })
-        return link ? link.serialize(runRecovery) : runRecovery()
+        return handleFixtureRecovery(request, url, {
+          origin,
+          authCookiePrefix,
+          dispatch: (input) => {
+            const runRecovery = () => auth.handler(input)
+            return link ? link.serialize(runRecovery) : runRecovery()
+          }
+        })
       }
       if (path === verifyEmailLinkPath) {
         if (

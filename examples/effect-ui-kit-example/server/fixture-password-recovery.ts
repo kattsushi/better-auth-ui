@@ -16,7 +16,8 @@ export function isRecoveryPath(path: string) {
   return path === requestRecoveryPath || path === resetRecoveryPath
 }
 
-// Project only existence. Do not load the stored credential or its hash.
+// Match Better Auth's local credential tuple: local issuer and accountId equal
+// to the user ID. Project only existence; never load the credential or its hash.
 export function prepareRecoveryEligibility(database: DatabaseSync) {
   let query: ReturnType<DatabaseSync["prepare"]> | undefined
   return (email: string) => {
@@ -122,6 +123,53 @@ export function fixtureRecoveryEligibility(
   }
 }
 
+const recoveryBodyByteLimit = 4096
+const recoveryBodyReadDeadlineMs = 2000
+
+type BodyRead = { text: string } | { status: 400 | 408 | 413 }
+
+async function readRecoveryBody(request: Request): Promise<BodyRead> {
+  if (!request.body || request.body.locked || request.bodyUsed)
+    return { status: 400 }
+  const reader = request.body.getReader()
+  const state = { drained: false }
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const read = async (): Promise<BodyRead> => {
+    const buffer = new Uint8Array(recoveryBodyByteLimit)
+    let bytes = 0
+    for (;;) {
+      const chunk = await reader.read()
+      if (chunk.done) {
+        state.drained = true
+        return {
+          text: new TextDecoder().decode(buffer.subarray(0, bytes))
+        }
+      }
+      if (chunk.value.byteLength > recoveryBodyByteLimit - bytes)
+        return { status: 413 }
+      buffer.set(chunk.value, bytes)
+      bytes += chunk.value.byteLength
+    }
+  }
+
+  try {
+    const deadline = new Promise<BodyRead>((resolve) => {
+      timer = setTimeout(() => {
+        resolve({ status: 408 })
+      }, recoveryBodyReadDeadlineMs)
+    })
+    return await Promise.race([read(), deadline])
+  } catch {
+    return { status: 400 }
+  } finally {
+    clearTimeout(timer)
+    // Do not wait for an upstream cancellation before sending the bounded response.
+    if (!state.drained) void reader.cancel().catch(() => undefined)
+    reader.releaseLock()
+  }
+}
+
 export async function handleFixtureRecovery(
   request: Request,
   url: URL,
@@ -156,10 +204,17 @@ export async function handleFixtureRecovery(
   )
     return failure(400)
   const complete = url.pathname === resetRecoveryPath
-  const data: unknown = await request.json().catch(() => undefined)
-  const input = parseRecoveryBody(data, complete)
-  if (!input) return failure(400)
+  const body = await readRecoveryBody(request)
+  if ("status" in body) return failure(body.status)
   try {
+    let data: unknown
+    try {
+      data = JSON.parse(body.text)
+    } catch {
+      return failure(400)
+    }
+    const input = parseRecoveryBody(data, complete)
+    if (!input) return failure(400)
     const outgoingHeaders = new Headers(request.headers)
     outgoingHeaders.delete("Content-Length")
     outgoingHeaders.delete("Cookie")

@@ -1,7 +1,10 @@
+import type * as NodeServer from "@hono/node-server"
 import { betterAuth } from "better-auth"
+import { createAuthEndpoint } from "better-auth/api"
 import { emailOTP } from "better-auth/plugins"
 import { expect, it, vi } from "vitest"
 import { fixture, startExample } from "../server/example"
+import { fixtureEmailLink } from "../server/fixture-email-verification-link"
 import {
   fixtureRecoveryApiError,
   fixtureRecoveryEligibility,
@@ -17,6 +20,35 @@ const otherEmail = "other-recovery@example.test"
 const passwordlessEmail = "passwordless-recovery@example.test"
 const newPassword = "synthetic-recovery-password"
 const localOrigin = "http://127.0.0.1:4788"
+const adapterCaptureMarker = "X-Recovery-Fixture-Adapter"
+const fetchWitness = vi.hoisted(() => ({
+  invoke: undefined as ((request: Request) => Promise<Response>) | undefined
+}))
+
+vi.mock("@hono/node-server", async (importOriginal) => {
+  const adaptor = await importOriginal<typeof NodeServer>()
+  return {
+    ...adaptor,
+    createAdaptorServer(
+      options: Parameters<typeof adaptor.createAdaptorServer>[0]
+    ) {
+      return adaptor.createAdaptorServer({
+        ...options,
+        fetch(request, env) {
+          if (request.headers.has(adapterCaptureMarker)) {
+            fetchWitness.invoke = async (input) => {
+              const result = await options.fetch(input, env)
+              if (!(result instanceof Response))
+                throw new TypeError("Expected a fixture response")
+              return result
+            }
+          }
+          return options.fetch(request, env)
+        }
+      })
+    }
+  }
+})
 
 type Call = {
   body?: object
@@ -129,6 +161,36 @@ function recoveryRequest(cookie?: string) {
   })
 }
 
+function streamedRecoveryRequest(
+  body: ReadableStream<Uint8Array>,
+  origin = localOrigin
+) {
+  const target = new URL(`${origin}${requestPath}`)
+  const init: RequestInit & { duplex: "half" } = {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body,
+    duplex: "half"
+  }
+  return new Request(target, init)
+}
+
+function providerWitness() {
+  let dispatches = 0
+  return {
+    count: () => dispatches,
+    run: (request: Request) =>
+      handleFixtureRecovery(request, new URL(request.url), {
+        origin: localOrigin,
+        authCookiePrefix: "better-auth-effect-example",
+        dispatch() {
+          dispatches += 1
+          return Promise.resolve(Response.json({ success: true }))
+        }
+      })
+  }
+}
+
 async function positive(reply: Response) {
   expect(reply.status).toBe(200)
   expect(reply.headers.getSetCookie().length).toBe(0)
@@ -145,6 +207,160 @@ async function positive(reply: Response) {
     data.success === true
   expect(accepted).toBe(true)
 }
+
+async function expectIngressRejection(reply: Response, status: number) {
+  expect(reply.status).toBe(status)
+  expect(reply.headers.get("Cache-Control")).toBe("no-store")
+  expect(reply.headers.get("Referrer-Policy")).toBe("no-referrer")
+  expect(reply.headers.has("Set-Cookie") || reply.headers.has("Location")).toBe(
+    false
+  )
+  expect(
+    (await reply.text()) === '{"error":"Password recovery not confirmed"}'
+  ).toBe(true)
+}
+
+it("limits streamed recovery JSON by bytes and dispatches only an in-budget body", async () => {
+  const encode = new TextEncoder()
+  const chunk = encode.encode(JSON.stringify({ email: fixture.email }))
+  const sample = (bytes: number) => {
+    const padding = new Uint8Array(bytes - chunk.length).fill(32)
+    return streamedRecoveryRequest(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(chunk)
+          controller.enqueue(padding)
+          controller.close()
+        }
+      })
+    )
+  }
+  const witness = providerWitness()
+  await expectIngressRejection(await witness.run(sample(4097)), 413)
+  expect(witness.count()).toBe(0)
+  await positive(await witness.run(sample(4096)))
+  expect(witness.count()).toBe(1)
+})
+
+it("preserves Request.json decoding for an otherwise valid JSON envelope", async () => {
+  const encoder = new TextEncoder()
+  const prefix = encoder.encode('{"email":"synthetic-')
+  const suffix = encoder.encode('@example.test"}')
+  const request = streamedRecoveryRequest(
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(prefix)
+        controller.enqueue(new Uint8Array([255]))
+        controller.enqueue(suffix)
+        controller.close()
+      }
+    })
+  )
+  let matchesBaseline = false
+  const reply = await handleFixtureRecovery(request, new URL(request.url), {
+    origin: localOrigin,
+    authCookiePrefix: "better-auth-effect-example",
+    async dispatch(input) {
+      const dto: unknown = await input.json()
+      matchesBaseline =
+        typeof dto === "object" &&
+        dto !== null &&
+        "email" in dto &&
+        dto.email === "synthetic-\uFFFD@example.test"
+      return Response.json({ success: true })
+    }
+  })
+  await positive(reply)
+  expect(matchesBaseline).toBe(true)
+})
+
+it("bounds a waiting body without delaying a ready request or entering provider dispatch", async () => {
+  vi.useFakeTimers()
+  const state = { cancelled: false }
+  let controller: ReadableStreamDefaultController<Uint8Array> | undefined
+  try {
+    const witness = providerWitness()
+    const incomplete = streamedRecoveryRequest(
+      new ReadableStream({
+        start(open) {
+          controller = open
+        },
+        cancel() {
+          state.cancelled = true
+        }
+      })
+    )
+    const pending = witness.run(incomplete)
+    await positive(await witness.run(recoveryRequest()))
+    expect(witness.count()).toBe(1)
+    await vi.advanceTimersByTimeAsync(2000)
+    if (!controller) throw new Error("Expected the synthetic input stream")
+    if (!state.cancelled) controller.close()
+    await expectIngressRejection(await pending, 408)
+    expect(state.cancelled).toBe(true)
+    expect(incomplete.body?.locked).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(witness.count()).toBe(1)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("leaves the shared link queue available while recovery is still reading", async () => {
+  requirePrivateTransport()
+  const app = await safely("start opted-in fixture", () =>
+    startExample({
+      port: 0,
+      database: "fixture",
+      captureVerificationLink: () => undefined,
+      capturePasswordRecoveryOtp: () => undefined
+    })
+  )
+  try {
+    await safely("capture fixture adapter", () =>
+      fetch(`${app.origin}/`, {
+        headers: { [adapterCaptureMarker]: "1" },
+        redirect: "manual"
+      })
+    )
+    const invoke = fetchWitness.invoke
+    if (!invoke) throw new Error("Fixture adapter callback was not captured")
+    vi.useFakeTimers()
+    const pulled = Promise.withResolvers<boolean>()
+    const pending = invoke(
+      streamedRecoveryRequest(
+        new ReadableStream(
+          {
+            pull() {
+              pulled.resolve(true)
+            }
+          },
+          { highWaterMark: 0 }
+        ),
+        app.origin
+      )
+    )
+    await pulled.promise
+
+    const reading = invoke(new Request(`${app.origin}${sessionPath}`))
+    const early = Promise.race([
+      reading.then((reply) => reply.status === 200),
+      new Promise<boolean>((resolve) => {
+        setTimeout(() => {
+          resolve(false)
+        }, 1000)
+      })
+    ])
+    await vi.advanceTimersByTimeAsync(2000)
+    expect((await pending).status).toBe(408)
+    expect(await early).toBe(true)
+    expect((await reading).status).toBe(200)
+  } finally {
+    fetchWitness.invoke = undefined
+    vi.useRealTimers()
+    await safely("close opted-in fixture", app.close)
+  }
+})
 
 it("admits unrelated valid cookie names without sending values to the provider", async () => {
   let calls = 0
@@ -183,6 +399,7 @@ it("redacts a provider fault only while dispatching an admitted recovery request
       })
     ]
   })
+  const link = fixtureEmailLink(localOrigin, () => undefined)
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined)
   try {
     const reply = await handleFixtureRecovery(
@@ -191,7 +408,7 @@ it("redacts a provider fault only while dispatching an admitted recovery request
       {
         origin: localOrigin,
         authCookiePrefix: "better-auth-effect-example",
-        dispatch: (input) => auth.handler(input)
+        dispatch: (input) => link.serialize(() => auth.handler(input))
       }
     )
     expect(reply.status).toBe(500)
@@ -211,6 +428,49 @@ it("redacts a provider fault only while dispatching an admitted recovery request
   } finally {
     log.mockRestore()
   }
+})
+
+it("stops an ineligible completion before the downstream reset handler", async () => {
+  requirePrivateTransport()
+  let entered = 0
+  const auth = betterAuth({
+    baseURL: localOrigin,
+    secret: "synthetic-fixture-secret-not-used-outside-this-test",
+    logger: { disabled: true },
+    plugins: [
+      {
+        id: "recovery-completion-witness",
+        endpoints: {
+          witnessReset: createAuthEndpoint(
+            "/email-otp/reset-password",
+            { method: "POST" },
+            (ctx) => {
+              entered += 1
+              return Promise.resolve(ctx.json({ success: true }))
+            }
+          )
+        }
+      },
+      fixtureRecoveryEligibility((email) => email === fixture.email)
+    ]
+  })
+  const attempt = (email: string) => {
+    const target = new URL(`${localOrigin}${resetPath}`)
+    const request = new Request(target, {
+      method: "POST",
+      headers: { Origin: localOrigin, "Content-Type": "application/json" },
+      body: JSON.stringify({ email, otp: "000000", password: newPassword })
+    })
+    return handleFixtureRecovery(request, target, {
+      origin: localOrigin,
+      authCookiePrefix: "better-auth-effect-example",
+      dispatch: (input) => auth.handler(input)
+    })
+  }
+  expect((await attempt(passwordlessEmail)).status).toBe(400)
+  expect(entered).toBe(0)
+  await positive(await attempt(fixture.email))
+  expect(entered).toBe(1)
 })
 
 it("completes recovery without a new session and invalidates only the target's previous sessions", async () => {
@@ -289,6 +549,14 @@ it("completes recovery without a new session and invalidates only the target's p
     )
     await positive(await call(resetPath, { body: credentials }))
     code = undefined
+    const rejectedReplay = await call(resetPath, {
+      body: { ...credentials, password: "another-synthetic-password" }
+    })
+    expect(rejectedReplay.status).toBe(400)
+    expect(
+      rejectedReplay.headers.has("Set-Cookie") ||
+        rejectedReplay.headers.has("Location")
+    ).toBe(false)
     expect((await readSession()) === null).toBe(true)
     const stale = await Promise.all([readSession(first), readSession(second)])
     expect(stale.every((value) => value === null)).toBe(true)
