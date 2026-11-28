@@ -40,7 +40,9 @@ it("denies anonymous and invalid credentials, then persists the authenticated se
       ).toBe(true)
       expect(await page.getByRole("alert").count()).toBe(0)
       const rememberMe = page.getByRole("checkbox", { name: "Remember me" })
+      const indicator = rememberMe.locator('[data-slot="checkbox-indicator"]')
       expect(await rememberMe.isChecked()).toBe(false)
+      expect(await indicator.isVisible()).toBe(false)
       expect(await rememberMe.getAttribute("data-slot")).toBe("checkbox")
       await email.fill("invalid-email")
       const invalidEmail = page.getByText(
@@ -81,7 +83,8 @@ it("denies anonymous and invalid credentials, then persists the authenticated se
         (await page.request.get(account, { maxRedirects: 0 })).status()
       ).toBe(303)
       await password.fill(fixture.password)
-      await page.getByRole("checkbox", { name: "Remember me" }).check()
+      await rememberMe.check()
+      expect(await indicator.isVisible()).toBe(true)
       await page.getByRole("button", { name: "Sign In", exact: true }).click()
       await page.waitForURL(account)
       await page
@@ -105,7 +108,7 @@ it("denies anonymous and invalid credentials, then persists the authenticated se
   }
 }, 30_000)
 
-it("matches the Nova mobile gutter and applies dark mode on the real route", async () => {
+it("matches the real Nova shell, mobile gutter, and dark palette", async () => {
   const example = await startExample({ port: 0, database: "fixture" })
   try {
     const executablePath = process.env["CHROMIUM_PATH"]
@@ -124,9 +127,31 @@ it("matches the Nova mobile gutter and applies dark mode on the real route", asy
         await card.evaluate((element) => ({
           width: element.getBoundingClientRect().width,
           background: getComputedStyle(element).backgroundColor,
+          pageBackground: getComputedStyle(document.body).backgroundColor,
           mode: document.documentElement.dataset["mode"]
         }))
-      ).toEqual({ width: 327, background: "oklch(0.205 0 0)", mode: "dark" })
+      ).toEqual({
+        width: 343,
+        background: "oklch(0.205 0 0)",
+        pageBackground: "oklch(0.145 0 0)",
+        mode: "dark"
+      })
+      const header = page.getByRole("banner")
+      expect(await header.innerText()).toBe("BETTER-AUTH. UI")
+      const [cardBox, headerBox] = await Promise.all([
+        card.boundingBox(),
+        header.boundingBox()
+      ])
+      expect(cardBox).not.toBeNull()
+      expect(headerBox).not.toBeNull()
+      if (cardBox && headerBox) {
+        expect(headerBox.height).toBe(75)
+        expect(
+          Math.abs(
+            cardBox.y + cardBox.height / 2 - (812 + headerBox.height) / 2
+          )
+        ).toBeLessThan(1)
+      }
     } finally {
       await browser.close()
     }

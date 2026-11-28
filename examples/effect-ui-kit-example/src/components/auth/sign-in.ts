@@ -423,7 +423,7 @@ export const SignIn = Html.component({
                                     .attr("data-slot", "checkbox-indicator")
                                     .attr(
                                       "class",
-                                      "grid place-content-center text-current transition-none"
+                                      "grid place-content-center text-current transition-none data-[unchecked]:hidden"
                                     )
                                     .children(
                                       h.svg

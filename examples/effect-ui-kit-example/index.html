@@ -5,11 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sign In · Effect UI Kit Example</title>
   </head>
-  <body>
-    <main
-      id="app"
-      class="flex min-h-svh items-center justify-center px-6"
-    ></main>
+  <body
+    class="flex min-h-svh flex-col bg-background text-foreground antialiased"
+  >
+    <header class="sticky top-0 z-10 border-b bg-background">
+      <div
+        class="mx-auto flex min-h-[74px] items-center gap-2.5 px-4 py-3 md:px-6"
+      >
+        <svg class="size-5" fill="none" viewBox="0 0 60 45" aria-hidden="true">
+          <path
+            fill="currentColor"
+            fill-rule="evenodd"
+            clip-rule="evenodd"
+            d="M0 0H15V45H0V0ZM45 0H60V45H45V0ZM20 0H40V15H20V0ZM20 30H40V45H20V30Z"
+          />
+        </svg>
+        <span class="text-base">BETTER-AUTH. UI</span>
+      </div>
+    </header>
+    <main id="app" class="my-auto flex justify-center p-4 md:p-6"></main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
