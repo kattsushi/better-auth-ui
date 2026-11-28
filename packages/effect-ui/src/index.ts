@@ -12,6 +12,15 @@ export {
   validateStringLength
 } from "@better-auth-ui/core/credentials"
 
+export {
+  SessionState,
+  SessionStatus,
+  SignOut,
+  SignOutOutcome,
+  sessionStatusLayer,
+  signOutLayer
+} from "./session"
+
 export const SignInFailure = Schema.Literals([
   "credentials",
   "rateLimited",

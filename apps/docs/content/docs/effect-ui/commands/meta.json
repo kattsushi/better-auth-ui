@@ -1,4 +1,4 @@
 {
   "title": "Commands",
-  "pages": ["---Auth---", "auth/sign-in-email"]
+  "pages": ["---Auth---", "auth/sign-in-email", "auth/session", "auth/sign-out"]
 }
