@@ -24,6 +24,12 @@ export {
 export { SignUpEmail, SignUpOutcome, signUpEmailLayer } from "./sign-up-email"
 
 export {
+  SendVerificationEmail,
+  SendVerificationEmailOutcome,
+  sendVerificationEmailLayer
+} from "./send-verification-email"
+
+export {
   SendVerificationOtp,
   SendVerificationOtpOutcome,
   VerifyEmailOtp,

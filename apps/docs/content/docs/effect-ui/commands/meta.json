@@ -4,6 +4,7 @@
     "---Auth---",
     "auth/sign-in-email",
     "auth/sign-up-email",
+    "auth/send-verification-email",
     "auth/send-verification-otp",
     "auth/verify-email-otp",
     "auth/session",
