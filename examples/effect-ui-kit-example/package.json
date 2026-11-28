@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run",
+    "test": "bun --no-env-file run test:registry && vitest run",
     "typecheck": "tsc --noEmit",
     "dev": "node server/run.ts --dev",
     "dev:inspect": "node server/run.ts --dev --inspect",
@@ -49,6 +49,19 @@
         "continuous": true
       },
       "storybook:docs:build": {
+        "inputs": [
+          "storybook",
+          "^production",
+          "typescript",
+          "storybookToolchain",
+          "{workspaceRoot}/bun.lock",
+          {
+            "externalDependencies": [
+              "@storybook/html-vite",
+              "@tailwindcss/vite"
+            ]
+          }
+        ],
         "outputs": [
           "{workspaceRoot}/apps/docs/public/storybook/effect-ui-kit"
         ]
@@ -56,9 +69,11 @@
       "registry:build": {
         "cache": true,
         "inputs": [
+          "{projectRoot}/package.json",
           "{projectRoot}/scripts/build-registry.ts",
           "{workspaceRoot}/bun.lock",
-          "{projectRoot}/registry/**/*"
+          "{projectRoot}/registry/**/*",
+          "sharedGlobals"
         ],
         "outputs": [
           "{workspaceRoot}/apps/docs/public/r/effect-ui-kit",

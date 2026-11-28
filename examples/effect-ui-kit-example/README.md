@@ -30,4 +30,6 @@ bun nx run effect-ui-kit-example:test:browser
 bun nx run effect-ui-kit-example:storybook
 ```
 
+The normal `test` target checks that the canonical registry sources, generated payloads, and CLI-installed files agree before running the Vitest tests. To run only the registry check, use `bun nx run effect-ui-kit-example:test:registry`.
+
 Storybook uses a synthetic response Layer and doesn't access the example's auth handler or DevTools.
