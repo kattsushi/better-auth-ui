@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { isAbsolute, join } from "node:path"
 import { parseArgs } from "node:util"
 
-const source = new URL("../registry/", import.meta.url)
+const example = new URL("../", import.meta.url)
 const docs = new URL("../../../apps/docs/public/r/", import.meta.url)
 const hostedBase = "https://better-auth-ui.com/r/effect-ui-kit/"
 const { values } = parseArgs({ options: { local: { type: "string" } } })
@@ -28,7 +28,8 @@ const kit = [
 type Item = {
   readonly name: string
   readonly title: string
-  readonly files: readonly (readonly [source: string, target: string])[]
+  // Keep the public file label stable; source and install target share the src path.
+  readonly files: readonly (readonly [path: string, source: `src/${string}`])[]
   readonly dependencies?: readonly string[]
   readonly items?: readonly string[]
   readonly type?: "registry:ui" | "registry:style"
@@ -139,11 +140,11 @@ await Promise.all(
 )
 for (const item of items) {
   const files = await Promise.all(
-    item.files.map(async ([path, target]) => ({
+    item.files.map(async ([path, source]) => ({
       path,
       type: "registry:file",
-      target: `~/${target}`,
-      content: await readFile(new URL(path, source), "utf8")
+      target: `~/${source}`,
+      content: await readFile(new URL(source, example), "utf8")
     }))
   )
   const content = `${JSON.stringify(

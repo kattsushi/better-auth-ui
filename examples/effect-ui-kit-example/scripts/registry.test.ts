@@ -1,6 +1,14 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises"
+import {
+  copyFile,
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm
+} from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -8,12 +16,33 @@ import { fileURLToPath } from "node:url"
 
 const builder = fileURLToPath(new URL("./build-registry.ts", import.meta.url))
 
-await test("Auth and standalone items resolve exact dependencies and files without duplicate targets", async () => {
-  const output = await mkdtemp(join(tmpdir(), "effect-ui-registry-test-"))
+await test("Auth and standalone items build from src alone with exact dependencies and unique targets", async () => {
+  const scratch = await mkdtemp(join(tmpdir(), "effect-ui-registry-test-"))
+  const example = join(scratch, "example")
+  const output = join(scratch, "payloads")
   try {
-    const result = spawnSync(process.execPath, [builder, "--local", output], {
-      encoding: "utf8"
-    })
+    await mkdir(join(example, "scripts"), { recursive: true })
+    const isolatedBuilder = join(example, "scripts", "build-registry.ts")
+    await Promise.all([
+      copyFile(builder, isolatedBuilder),
+      cp(
+        new URL("../src/components/", import.meta.url),
+        join(example, "src/components"),
+        { recursive: true }
+      ),
+      cp(
+        new URL("../src/styles/registry/", import.meta.url),
+        join(example, "src/styles/registry"),
+        { recursive: true }
+      )
+    ])
+    const result = spawnSync(
+      process.execPath,
+      [isolatedBuilder, "--local", output],
+      {
+        encoding: "utf8"
+      }
+    )
     assert.equal(result.status, 0, result.stderr)
     assert.equal(result.stderr, "")
     assert.equal(result.stdout, "")
@@ -149,28 +178,18 @@ await test("Auth and standalone items resolve exact dependencies and files witho
     )
     const targets = new Set<string>()
     for (const name of names) {
-      for (const { path, target, content } of (await read(name)).files) {
+      for (const { target, content } of (await read(name)).files) {
         assert.ok(target.startsWith("~/src/"), target)
         assert.ok(!targets.has(target), `Duplicate install target: ${target}`)
         targets.add(target)
         assert.equal(
           content,
-          await readFile(
-            new URL(`../registry/${path}`, import.meta.url),
-            "utf8"
-          )
-        )
-        assert.equal(
-          content,
-          await readFile(
-            new URL(`../${target.slice(2)}`, import.meta.url),
-            "utf8"
-          )
+          await readFile(join(example, target.slice(2)), "utf8")
         )
       }
     }
     assert.equal(targets.size, 18)
   } finally {
-    await rm(output, { recursive: true })
+    await rm(scratch, { recursive: true })
   }
 })

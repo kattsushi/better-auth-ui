@@ -26,17 +26,17 @@ fi
 component="$consumer/src/components/auth/sign-in.ts"
 style="$consumer/src/components/auth/sign-in.css"
 sdk="$consumer/node_modules/@better-auth-ui/effect-ui/src/index.ts"
-cmp "$app/registry/auth/sign-in.ts" "$component"
-cmp "$app/registry/auth/sign-in.css" "$style"
+cmp "$app/src/components/auth/sign-in.ts" "$component"
+cmp "$app/src/components/auth/sign-in.css" "$style"
 for primitive in card button field input checkbox separator; do
-  cmp "$app/registry/ui/$primitive.ts" "$consumer/src/components/ui/$primitive.ts"
+  cmp "$app/src/components/ui/$primitive.ts" "$consumer/src/components/ui/$primitive.ts"
 done
-cmp "$app/registry/lib/cn.ts" "$consumer/src/components/lib/cn.ts"
+cmp "$app/src/components/lib/cn.ts" "$consumer/src/components/lib/cn.ts"
 for sheet in tokens nova; do
-  cmp "$app/registry/theme/$sheet.css" "$consumer/src/styles/registry/$sheet.css"
+  cmp "$app/src/styles/registry/$sheet.css" "$consumer/src/styles/registry/$sheet.css"
 done
 if [[ "$item" == */auth-view.json ]]; then
-  cmp "$app/registry/auth/auth.ts" "$consumer/src/components/auth/auth.ts"
+  cmp "$app/src/components/auth/auth.ts" "$consumer/src/components/auth/auth.ts"
 fi
 cp "$sdk" "$consumer/sdk-before.ts"
 printf '\nexport const locallyEdited = true\n' >> "$component"

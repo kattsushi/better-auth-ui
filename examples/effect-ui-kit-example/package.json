@@ -72,7 +72,10 @@
           "{projectRoot}/package.json",
           "{projectRoot}/scripts/build-registry.ts",
           "{workspaceRoot}/bun.lock",
-          "{projectRoot}/registry/**/*",
+          "{projectRoot}/src/components/auth/**/*",
+          "{projectRoot}/src/components/lib/**/*",
+          "{projectRoot}/src/components/ui/**/*",
+          "{projectRoot}/src/styles/registry/**/*",
           "sharedGlobals"
         ],
         "outputs": [

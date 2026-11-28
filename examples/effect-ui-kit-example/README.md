@@ -75,26 +75,35 @@ affect other tests. Run this Vitest file with its standalone Playwright request
 contexts, without attaching a debugger or enabling tracing, HAR, or recording
 through external instrumentation.
 
-## Installed components
+## Registry source and installation
 
-The application mounts `src/components/auth/auth.ts`, which composes the installed Sign In. Both the application and Storybook use files installed by the shadcn CLI. Run `bun run registry:install` here after changing the canonical files under `registry/`. The Auth item pulls in Sign In, which installs Button, Card, Checkbox, Field, Input, Separator, the class helper, and editable Nova CSS from this registry. `src/styles.css` imports the installed semantic token mappings and palette. Set `data-mode` on the document root to select light or dark independently of the palette.
+Edit published components in `src/components/` and Nova styles in
+`src/styles/registry/`. The example, Storybook, and registry builder all use
+those files directly. There is no reinstall step after editing. The Auth item
+pulls in Sign In, its primitives, the class helper, and editable Nova CSS.
+`src/styles.css` imports the semantic tokens and palette. Set `data-mode` on
+the document root to select light or dark independently of the palette.
 
-Sign Out is installed separately and does not change what Auth installs. In this directory, with the Effect UI SDK, `@effect/ui`, and `effect` already available, run:
+Generate a local registry from this directory. Install into a separate
+consumer that supplies the private Effect UI SDK. Sign Out is standalone;
+it does not change what Auth installs.
 
 ```bash
 node scripts/build-registry.ts --local "$PWD/.test-output/registry"
-bun --no-env-file x --no-install shadcn add "$PWD/.test-output/registry/sign-out.json" --yes --overwrite
-cmp registry/auth/sign-out.ts src/components/auth/sign-out.ts
+bun --no-env-file x --no-install shadcn add "$PWD/.test-output/registry/sign-out.json" --cwd /absolute/path/to/consumer --yes
 ```
+
+`bun run registry:install` is still available as an explicit in-place reinstall
+of Auth and its dependencies in this example. It is not needed for development
+or for testing a clean install.
 
 In the fixture, follow the **Sign Out** link from Account. Opening or reloading the page does not revoke the session. Activate the **Sign Out** button to mount the component, show the Nova spinner, and ask Better Auth to sign out via POST. Only confirmed success returns to Sign In; an unconfirmed result stays on the page with an alert and does not retry automatically. Unlike the Radix example, this route requires explicit activation and is available only in the disposable fixture.
 
-Auth Redirect is also standalone. With the same working directory and local
-registry build as above, install it with:
+Auth Redirect is also standalone. With the same local registry build, install
+it into the separate consumer:
 
 ```bash
-bun --no-env-file x --no-install shadcn add "$PWD/.test-output/registry/auth-redirect.json" --yes --overwrite
-cmp registry/auth/auth-redirect.ts src/components/auth/auth-redirect.ts
+bun --no-env-file x --no-install shadcn add "$PWD/.test-output/registry/auth-redirect.json" --cwd /absolute/path/to/consumer --yes
 ```
 
 Open [the fixture continuation](http://127.0.0.1:3100/auth/redirect?next=%2Fsettings%2Faccount%3Ftab%3Dprofile%23details).
@@ -186,6 +195,13 @@ bun nx run effect-ui-kit-example:test:browser
 bun nx run effect-ui-kit-example:storybook
 ```
 
-The normal `test` target checks that the canonical registry sources, generated payloads, and CLI-installed files agree before running the Vitest tests. To run only the registry check, use `bun nx run effect-ui-kit-example:test:registry`.
+The normal `test` target checks that registry JSON can be built from `src/`
+alone and that its contents and install graph match the sources. For that
+check alone, use `bun nx run effect-ui-kit-example:test:registry`. To verify a
+real pinned shadcn install in a temporary consumer, build the SDK and Core,
+then run `bash examples/effect-ui-kit-example/scripts/check-registry.sh` from
+the repository root. Pass `--auth` to test Auth instead of standalone Sign In.
+The check confirms the installed copies match `src/` and remain editable
+without changing the installed SDK.
 
 Storybook uses a synthetic response Layer and doesn't access the example's auth handler or DevTools.
