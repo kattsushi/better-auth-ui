@@ -30,6 +30,12 @@ export {
 } from "./request-password-reset-otp"
 
 export {
+  ResetPasswordOtp,
+  ResetPasswordOtpOutcome,
+  resetPasswordOtpLayer
+} from "./reset-password-otp"
+
+export {
   SendVerificationEmail,
   SendVerificationEmailOutcome,
   sendVerificationEmailLayer

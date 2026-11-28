@@ -5,6 +5,7 @@
     "auth/sign-in-email",
     "auth/sign-up-email",
     "auth/request-password-reset-otp",
+    "auth/reset-password-otp",
     "auth/send-verification-email",
     "auth/send-verification-otp",
     "auth/verify-email-otp",
