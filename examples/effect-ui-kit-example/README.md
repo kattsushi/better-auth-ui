@@ -27,6 +27,20 @@ an existing app.
 node scripts/build-registry.ts --local "$PWD/.test-output/registry"
 ```
 
+## Fixture email verification transport
+
+The disposable SQLite fixture exposes `POST /api/auth/email-otp/send-verification-otp`
+and `POST /api/auth/email-otp/verify-email`. Both require a current session and
+its own account address. Send and resend use only the `email-verification`
+purpose. The responses acknowledge the request, never delivery, and confirmation
+marks the address verified without starting another session. Signup still does
+not send anything or require verification.
+
+By default the fixture does not deliver mail. Disposable fixture tests can opt
+into a private, in-process capture callback; there is no capture URL or log.
+These endpoints are absent in Neon mode. This slice does not add a verification
+page, passwordless sign-in, password recovery, or email changes.
+
 ## Installed components
 
 The application mounts `src/components/auth/auth.ts`, which composes the installed Sign In. Both the application and Storybook use files installed by the shadcn CLI. Run `bun run registry:install` here after changing the canonical files under `registry/`. The Auth item pulls in Sign In, which installs Button, Card, Checkbox, Field, Input, Separator, the class helper, and editable Nova CSS from this registry. `src/styles.css` imports the installed semantic token mappings and palette. Set `data-mode` on the document root to select light or dark independently of the palette.

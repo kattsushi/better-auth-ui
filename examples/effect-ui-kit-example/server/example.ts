@@ -9,6 +9,13 @@ import { readFile } from "node:fs/promises"
 import { DatabaseSync } from "node:sqlite"
 import { fixtureContinuationMeta } from "../src/auth-redirect.ts"
 import { openNeon } from "./database.ts"
+import {
+  type CaptureVerificationOtp,
+  fixtureEmailOtp,
+  fixtureVerificationResponse,
+  sendVerificationPath,
+  verifyEmailPath
+} from "./fixture-email-verification.ts"
 
 export const fixture = {
   name: "Example account",
@@ -23,7 +30,11 @@ const redirectPath = "/auth/redirect"
 const accountPath = "/settings/account"
 const signUpPath = "/sign-up/email"
 
-async function setupAuth(database: "fixture" | "neon", origin: string) {
+async function setupAuth(
+  database: "fixture" | "neon",
+  origin: string,
+  captureVerificationOtp?: CaptureVerificationOtp
+) {
   const secret =
     database === "fixture"
       ? randomBytes(32).toString("hex")
@@ -42,7 +53,7 @@ async function setupAuth(database: "fixture" | "neon", origin: string) {
       emailAndPassword: { enabled: true, disableSignUp: !sqlite },
       ...(sqlite
         ? {
-            plugins: [username()],
+            plugins: [username(), fixtureEmailOtp(captureVerificationOtp)],
             hooks: {
               // The plugin validates supplied usernames but permits omission.
               before: createAuthMiddleware(({ path, body }) => {
@@ -133,6 +144,8 @@ export async function startExample(options: {
   port: number
   database: "fixture" | "neon"
   publicOrigin?: string
+  /** Opt-in, in-process capture for a disposable fixture test only. */
+  captureVerificationOtp?: CaptureVerificationOtp
 }) {
   let handle: (request: Request) => Promise<Response> = () =>
     Promise.resolve(new Response(null, { status: 503 }))
@@ -157,10 +170,25 @@ export async function startExample(options: {
   try {
     const { auth, close } = await setupAuth(
       options.database,
-      options.publicOrigin ?? origin
+      options.publicOrigin ?? origin,
+      options.captureVerificationOtp
     )
     handle = async (request) => {
       const path = new URL(request.url).pathname
+      if (fixtureMode && request.method === "POST") {
+        if (path === `/api/auth${sendVerificationPath}`) {
+          return fixtureVerificationResponse(
+            () => auth.handler(request),
+            "success"
+          )
+        }
+        if (path === `/api/auth${verifyEmailPath}`) {
+          return fixtureVerificationResponse(
+            () => auth.handler(request),
+            "status"
+          )
+        }
+      }
       if (
         fixtureMode &&
         request.method === "POST" &&
