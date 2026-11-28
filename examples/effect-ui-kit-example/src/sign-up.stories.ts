@@ -42,7 +42,7 @@ function render({ state }: Args) {
       _tag: state === "accepted" ? "Accepted" : "Unconfirmed"
     })
   })
-  const app = BrowserHost.mount(SignUp, {}, host, {
+  const app = BrowserHost.mount(SignUp, { signInHref: null }, host, {
     onEmit: ({ _tag }) => {
       result.textContent = `${_tag} event emitted by the fixture. No account or session was created.`
     }

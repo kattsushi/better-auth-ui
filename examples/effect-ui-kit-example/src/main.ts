@@ -75,11 +75,16 @@ function start() {
     document.title = "Sign Up · Effect UI Kit Example"
     root.className = "grid min-h-svh place-items-center px-4"
     const registration = createAuthClient({ plugins: [usernameClient()] })
-    const app = BrowserHost.mount(SignUp, {}, root, {
-      onEmit: () => {
-        window.location.assign("/settings/account")
+    const app = BrowserHost.mount(
+      SignUp,
+      { signInHref: "/auth/sign-in" },
+      root,
+      {
+        onEmit: () => {
+          window.location.assign("/settings/account")
+        }
       }
-    }).pipe(Layer.provide(signUpEmailLayer(registration)))
+    ).pipe(Layer.provide(signUpEmailLayer(registration)))
     Effect.runFork(Layer.launch(app))
     return
   }
