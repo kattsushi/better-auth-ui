@@ -27,7 +27,7 @@ function render({ outcome }: Args) {
   })
   const fiber = Effect.runFork(
     Layer.launch(
-      BrowserHost.mount(SignInComponent, {}, host, {
+      BrowserHost.mount(SignInComponent, { previewLayout: true }, host, {
         onEmit: () => {
           result.textContent =
             "Example response accepted. No session was created."

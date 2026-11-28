@@ -25,9 +25,38 @@ it("denies anonymous and invalid credentials, then persists the authenticated se
       expect(denied.status()).toBe(303)
       expect(denied.headers()["location"]).toBe("/auth/sign-in")
       await page.goto(signIn)
-      await page.getByLabel("Email", { exact: true }).fill(fixture.email)
+      const email = page.getByLabel("Email", { exact: true })
       const password = page.getByLabel("Password", { exact: true })
+      const submit = page.getByRole("button", { name: "Sign In", exact: true })
+      await submit.click()
+      expect(
+        await email.evaluate((field) => field === document.activeElement)
+      ).toBe(true)
+      expect(await page.getByRole("alert").count()).toBe(0)
+      const rememberMe = page.getByRole("checkbox", { name: "Remember me" })
+      expect(await rememberMe.isChecked()).toBe(false)
+      expect(await rememberMe.getAttribute("data-slot")).toBe("checkbox")
+      await email.fill("invalid-email")
+      const invalidEmail = page.getByText(
+        "Please enter a valid email address",
+        { exact: true }
+      )
+      await invalidEmail.waitFor({ timeout: 4000 })
+      await password.focus()
+      expect(await invalidEmail.isVisible()).toBe(true)
+      await email.fill(fixture.email)
+      await invalidEmail.waitFor({ state: "hidden" })
+      await submit.click()
+      expect(
+        await password.evaluate((field) => field === document.activeElement)
+      ).toBe(true)
+      await password.fill("x")
+      const shortPassword = page.getByText("Must be at least 8 characters", {
+        exact: true
+      })
+      await shortPassword.waitFor({ timeout: 4000 })
       await password.fill("incorrect-synthetic-password")
+      await shortPassword.waitFor({ state: "hidden" })
       await page.getByRole("button", { name: "Show password" }).click()
       expect(await password.getAttribute("type")).toBe("text")
       await page.getByRole("button", { name: "Hide password" }).click()

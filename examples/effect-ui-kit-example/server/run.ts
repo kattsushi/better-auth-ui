@@ -1,17 +1,19 @@
 import { hostname, startExample } from "./example.ts"
 
 const dev = process.argv.includes("--dev")
-const inspect = process.argv.includes("--inspect")
+const inspectRequested = process.argv.includes("--inspect")
 const database = process.env["AUTH_DATABASE"] ?? "fixture"
 if (database !== "fixture" && database !== "neon") {
   throw new Error("AUTH_DATABASE must be fixture or neon.")
 }
-if (inspect && (!dev || database !== "fixture")) {
+if (inspectRequested && (!dev || database !== "fixture")) {
   throw new Error(
     "The inspector requires local development with the disposable fixture."
   )
 }
 
+const inspect =
+  dev && database === "fixture" && !process.argv.includes("--no-inspect")
 const port = 3100
 const backend = await startExample({
   port: dev ? 0 : port,

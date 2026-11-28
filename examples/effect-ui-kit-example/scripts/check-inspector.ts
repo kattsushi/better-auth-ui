@@ -67,13 +67,15 @@ try {
     timeout: 10_000
   })
   await page.goto("http://127.0.0.1:3100/auth/sign-in")
-  const socket = await connected
+  await connected
+  await page
+    .frameLocator("iframe")
+    .getByRole("button", { name: "Open the Effect UI inspector" })
+    .waitFor({ timeout: 5000 })
   const email = "synthetic@example.test"
   const password = "wrong-synthetic-password"
-  const edited = socket.waitForEvent("framesent", { timeout: 5000 })
   await page.getByLabel("Email", { exact: true }).fill(email)
   await page.getByLabel("Password", { exact: true }).fill(password)
-  await edited
   const browsers = rows(await call("list_sessions")).filter(
     (row) => row["connected"] === true && row["host"] === "browser"
   )
@@ -105,20 +107,16 @@ try {
     await route.continue()
   })
   const submit = page.getByRole("button", { name: "Sign In" })
-  const pendingUpdate = socket.waitForEvent("framesent", { timeout: 5000 })
   await submit.click()
   await requestStarted.promise
-  await pendingUpdate
   assert.equal(await submit.isDisabled(), true)
   const pending = await state()
   const response = page.waitForResponse((value) =>
     value.url().endsWith("/api/auth/sign-in/email")
   )
-  const resolved = socket.waitForEvent("framesent", { timeout: 5000 })
   gate.resolve(undefined)
   assert.equal((await response).status(), 401)
   await page.getByRole("alert").getByText("Invalid email or password").waitFor()
-  await resolved
   const after = await state()
   const entries = await call("list_entries", {
     session,

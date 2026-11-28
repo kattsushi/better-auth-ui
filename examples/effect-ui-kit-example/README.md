@@ -4,7 +4,7 @@ Run `bun nx run effect-ui-kit-example:dev` and open [Sign In](http://127.0.0.1:3
 
 ## Inspect the synthetic example
 
-Run `bun nx run effect-ui-kit-example:dev:inspect` instead of `dev`. The loopback MCP endpoint is `http://127.0.0.1:4781/mcp`. Dispatch is disabled; the inspector refuses Neon mode. Run `CHROMIUM_PATH=/usr/bin/chromium node scripts/check-inspector.ts` from this directory to check the transition without printing Model payloads. Skip `CHROMIUM_PATH` to use Playwright's installed Chromium.
+The normal `dev` command displays Effect UI DevTools when using the disposable fixture. It is also available explicitly via `bun nx run effect-ui-kit-example:dev:inspect`. To start fixture development without the inspector, run `node server/run.ts --dev --no-inspect` from this directory. The loopback MCP endpoint is `http://127.0.0.1:4781/mcp`. Dispatch is disabled; the inspector refuses Neon mode. Run `CHROMIUM_PATH=/usr/bin/chromium node scripts/check-inspector.ts` from this directory to check the transition without printing Model payloads. Skip `CHROMIUM_PATH` to use Playwright's installed Chromium.
 
 ## Use an explicitly approved Neon database
 

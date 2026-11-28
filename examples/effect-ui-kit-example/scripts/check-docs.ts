@@ -31,19 +31,67 @@ try {
       .fill("synthetic-password")
     await frame.getByRole("button", { name: "Sign In", exact: true }).click()
   }
-  await page.goto(`${origin}/docs/effect-ui-kit/sign-in`, { timeout: 60_000 })
-  await page.getByRole("heading", { name: "Sign In", exact: true }).waitFor()
+  await page.goto(`${origin}/docs/effect-ui-kit/sign-in`, {
+    timeout: 60_000,
+    waitUntil: "networkidle"
+  })
+  for (const id of ["usage", "installation", "example"]) {
+    await page.locator(`h2#${id}`).waitFor()
+  }
+  await page
+    .getByRole("button", { name: "Choose documentation library" })
+    .click()
+  const sdk = page.getByRole("link", { name: /^Effect UI Typed Commands/u })
+  await sdk.waitFor()
+  assert.equal(await sdk.getAttribute("href"), "/docs/effect-ui")
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "Storybook", exact: true }).click()
+  const storyLink = page.getByRole("menuitem", {
+    name: "Effect UI Kit",
+    exact: true
+  })
+  await storyLink.waitFor()
+  assert.equal(
+    await storyLink.getAttribute("href"),
+    "/storybook/effect-ui-kit/index.html"
+  )
+  await page.keyboard.press("Escape")
+  assert.equal(
+    (await page
+      .getByText(
+        /shadcn@latest add https:\/\/better-auth-ui\.com\/r\/effect-ui-kit\/sign-in\.json/u
+      )
+      .count()) > 0,
+    true
+  )
   const iframe = page.frameLocator(
     'iframe[title="Effect UI Kit Sign In Storybook"]'
   )
   await iframe.getByRole("heading", { name: "Sign In", exact: true }).waitFor()
+  for (const label of [
+    "Continue with GitHub",
+    "Continue with Google",
+    "Forgot password?",
+    "Sign Up"
+  ]) {
+    const placeholder = iframe.getByRole("button", { name: label, exact: true })
+    await placeholder.waitFor({ timeout: 5000 })
+    assert.equal(await placeholder.isDisabled(), true)
+  }
   await enterCredentials(iframe)
   await iframe
     .getByRole("alert")
     .getByText("Invalid email or password")
     .waitFor()
   const story = `${origin}/storybook/effect-ui-kit/iframe.html?id=${storyId}&viewMode=story`
-  await page.goto(`${story}&args=outcome:pending`)
+  await page.goto(`${story}&args=outcome:pending&globals=mode:dark`)
+  await page.locator("html.dark").waitFor({ timeout: 5000 })
+  assert.equal(
+    await page
+      .locator("html")
+      .evaluate((root) => getComputedStyle(root).colorScheme),
+    "dark"
+  )
   await enterCredentials(page)
   await page.locator('button[type="submit"][aria-busy="true"]').waitFor()
   assert.equal(

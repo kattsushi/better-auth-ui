@@ -1,27 +1,64 @@
 ---
-title: Sign In
+title: <SignIn />
 description: An editable email and password form for Effect UI Kit.
 ---
 
-## Preview
+## Usage
 
 <ZaidanStory
   storyId="effect-ui-kit-authentication--sign-in"
   basePath="/storybook/effect-ui-kit"
   title="Effect UI Kit Sign In Storybook"
-  height={480}
+  height={650}
 />
 
-Try any synthetic email address and a test password of at least eight characters. Storybook controls select rejection, pending, or acceptance. The story does not create a session or call an auth server.
+The preview shows the Sign In layout, including GitHub, Google, Forgot password, and Sign Up. These controls are intentionally unavailable. Try a synthetic email and password to see the credential form's states; Storybook does not contact an auth server or create a session.
 
-## Install the component
+Required fields use browser validation. Field errors appear after interaction, and the password visibility button changes presentation without changing the value. Select **Remember me** to request a persistent session when using real Better Auth.
 
-First make the workspace SDK available to your consumer. With Docs running locally on port 3001, use the shadcn CLI with the installer URL from this checkout:
+## Installation
+
+Make the [Effect UI SDK](/docs/effect-ui) available to your app first. The following command targets the registry at the configured deployment URL for this GitHub project; this checkout does not publish the workspace SDK.
+
+<Tabs items={["npm", "Bun"]}>
+  <Tab value="npm">
 
 ```bash
-bunx shadcn@4.19.0 add http://127.0.0.1:3001/r/effect-ui-kit/sign-in.json
+npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/sign-in.json
 ```
 
-Import the installed `src/components/auth/sign-in.css` alongside your Tailwind stylesheet. Use the neutral Radix Nova theme or provide equivalent semantic color and radius tokens. Edit the TypeScript view and its stylesheet directly; the [SDK Layer](/docs/effect-ui) stays unchanged.
+  </Tab>
+  <Tab value="Bun">
 
-Provide `signInEmailLayer(createAuthClient())` when you mount `SignIn`. The `SignedIn` event lets the app navigate to a page protected by Better Auth on the server.
+```bash
+bunx --bun shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/sign-in.json
+```
+
+  </Tab>
+</Tabs>
+
+The registry copies `src/components/auth/sign-in.ts` and its stylesheet into your project. Import the CSS alongside the neutral Radix Nova Tailwind theme. You own both component files; the SDK contains no styles.
+
+## Example
+
+Mount the installed component with a same-origin Better Auth client. Authorize the destination on the server; the client event only requests navigation.
+
+```ts title="src/main.ts"
+import { signInEmailLayer } from "@better-auth-ui/effect-ui"
+import { BrowserHost } from "@effect/ui/html"
+import { createAuthClient } from "better-auth/client"
+import { Effect, Layer } from "effect"
+import { SignIn } from "./components/auth/sign-in"
+import "./components/auth/sign-in.css"
+
+const root = document.querySelector<HTMLElement>("#app")
+if (!root) throw new Error("Missing application root")
+
+const app = BrowserHost.mount(SignIn, {}, root, {
+  onEmit: () => {
+    window.location.assign("/settings/account")
+  }
+}).pipe(Layer.provide(signInEmailLayer(createAuthClient())))
+
+Effect.runFork(Layer.launch(app))
+```

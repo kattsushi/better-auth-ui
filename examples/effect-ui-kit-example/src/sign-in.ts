@@ -16,8 +16,8 @@ export const SignInMessage = UiSchema.TaggedEnum({
     password: Schema.Redacted(Schema.String),
     rememberMe: Schema.Boolean
   },
-  EditedEmail: {},
-  EditedPassword: {},
+  EditedEmail: { issue: Schema.optional(Schema.String) },
+  EditedPassword: { issue: Schema.optional(Schema.String) },
   ToggledPassword: {},
   Rejected: { reason: SignInFailure },
   Accepted: {}
@@ -34,9 +34,23 @@ const errors = {
 
 const minLength = 8
 const maxLength = 128
+const checkEmail = (value: string) =>
+  validateEmailAddress(value, {
+    requiredMessage: copy.fieldRequired,
+    invalidMessage: copy.invalidEmail
+  })?.message
+const checkPassword = (value: string) =>
+  validateStringLength(value, {
+    requiredMessage: copy.fieldRequired,
+    minLength,
+    maxLength,
+    minLengthMessage: copy.tooShort.replace("{{min}}", String(minLength)),
+    maxLengthMessage: copy.tooLong.replace("{{max}}", String(maxLength))
+  })?.message
 
 export const SignIn = Html.component({
   name: "SignIn",
+  props: Schema.Struct({ previewLayout: Schema.optional(Schema.Boolean) }),
   model: Schema.Struct({
     status: Schema.Literals(["idle", "pending", "accepted"]),
     visible: Schema.Boolean,
@@ -48,24 +62,23 @@ export const SignIn = Html.component({
   events: SignInEvent,
   restore: false
 }).make({
-  init: () => ({ status: "idle", visible: false }),
+  init: () => ({
+    status: "idle",
+    visible: false
+  }),
   update: {
     Submitted: ($, { email, password, rememberMe }) => {
       if ($.model.status !== "idle") return $.model
       const address = Redacted.value(email).trim()
-      const emailError = validateEmailAddress(address, {
-        requiredMessage: copy.fieldRequired,
-        invalidMessage: copy.invalidEmail
-      })?.message
-      const passwordError = validateStringLength(Redacted.value(password), {
-        requiredMessage: copy.fieldRequired,
-        minLength,
-        maxLength,
-        minLengthMessage: copy.tooShort.replace("{{min}}", String(minLength)),
-        maxLengthMessage: copy.tooLong.replace("{{max}}", String(maxLength))
-      })?.message
+      const emailError = checkEmail(address)
+      const passwordError = checkPassword(Redacted.value(password))
       if (emailError || passwordError) {
-        return { ...$.model, emailError, passwordError, error: undefined }
+        return {
+          ...$.model,
+          emailError,
+          passwordError,
+          error: undefined
+        }
       }
       return $.evolve({
         status: "pending",
@@ -87,13 +100,13 @@ export const SignIn = Html.component({
         )
       )
     },
-    EditedEmail: ($) =>
+    EditedEmail: ($, { issue }) =>
       $.model.status === "idle"
-        ? { ...$.model, emailError: undefined, error: undefined }
+        ? { ...$.model, emailError: issue, error: undefined }
         : $.model,
-    EditedPassword: ($) =>
+    EditedPassword: ($, { issue }) =>
       $.model.status === "idle"
-        ? { ...$.model, passwordError: undefined, error: undefined }
+        ? { ...$.model, passwordError: issue, error: undefined }
         : $.model,
     ToggledPassword: ($) => $.evolve({ visible: !$.model.visible }),
     Rejected: ($, { reason }) =>
@@ -108,8 +121,10 @@ export const SignIn = Html.component({
         : $.model
   },
   view: (h, model) => {
+    const { previewLayout } = h.props
     const disabled = model.status !== "idle"
     const pending = model.status === "pending"
+    const { emailError, passwordError } = model
     const toggleLabel = model.visible ? copy.hidePassword : copy.showPassword
     return h.section
       .attr("data-slot", "card")
@@ -133,7 +148,6 @@ export const SignIn = Html.component({
             h.form
               .attrs({
                 "aria-label": copy.signIn,
-                novalidate: "",
                 method: "post"
               })
               .on(
@@ -156,7 +170,7 @@ export const SignIn = Html.component({
                       key: "email",
                       props: {
                         disabled,
-                        invalid: model.emailError !== undefined
+                        invalid: emailError !== undefined
                       },
                       view: (field) =>
                         field
@@ -178,20 +192,24 @@ export const SignIn = Html.component({
                               })
                               .attr("data-slot", "input")
                               .class(inputClass)
-                              .on("input", SignInMessage.EditedEmail()),
-                            model.emailError &&
+                              .on("input", ({ value }) =>
+                                SignInMessage.EditedEmail({
+                                  issue: checkEmail(value)
+                                })
+                              ),
+                            emailError &&
                               field
                                 .error(h.div)
                                 ?.attr("role", "alert")
                                 .class(errorClass)
-                                .children(model.emailError)
+                                .children(emailError)
                           )
                     }),
                     Field(h, {
                       key: "password",
                       props: {
                         disabled,
-                        invalid: model.passwordError !== undefined
+                        invalid: passwordError !== undefined
                       },
                       view: (field) =>
                         field
@@ -224,7 +242,11 @@ export const SignIn = Html.component({
                                   .class(
                                     "w-full min-w-0 px-2.5 py-1 text-base outline-none placeholder:text-muted-foreground md:text-sm"
                                   )
-                                  .on("input", SignInMessage.EditedPassword()),
+                                  .on("input", ({ value }) =>
+                                    SignInMessage.EditedPassword({
+                                      issue: checkPassword(value)
+                                    })
+                                  ),
                                 h.div
                                   .attrs({
                                     "data-slot": "input-group-addon",
@@ -260,23 +282,34 @@ export const SignIn = Html.component({
                                       )
                                   )
                               ),
-                            model.passwordError &&
+                            passwordError &&
                               field
                                 .error(h.div)
                                 ?.attr("role", "alert")
                                 .class(errorClass)
-                                .children(model.passwordError)
+                                .children(passwordError)
                           )
                     }),
                     h.label
                       .class("my-1 flex items-center gap-3", labelClass)
                       .children(
-                        h.input
-                          .attrs({ type: "checkbox", name: "rememberMe" })
-                          .disabled(disabled)
-                          .class(
-                            "size-4 rounded-[4px] accent-primary focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
-                          ),
+                        h.span.class("relative flex size-4 shrink-0").children(
+                          h.input
+                            .attrs({
+                              type: "checkbox",
+                              name: "rememberMe",
+                              "data-slot": "checkbox"
+                            })
+                            .disabled(disabled)
+                            .class(
+                              "peer size-4 appearance-none rounded-[4px] border border-input outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 checked:border-primary checked:bg-primary disabled:opacity-50 dark:bg-input/30 dark:checked:bg-primary"
+                            ),
+                          h.span
+                            .attr("aria-hidden", "true")
+                            .class(
+                              "pointer-events-none absolute start-[5px] top-[3px] h-2 w-1 -rotate-45 border-b-2 border-s-2 border-primary-foreground opacity-0 peer-checked:opacity-100"
+                            )
+                        ),
                         copy.rememberMe
                       ),
                     model.error &&
@@ -304,6 +337,55 @@ export const SignIn = Html.component({
                             ),
                         copy.signIn
                       )
+                  )
+              ),
+            previewLayout &&
+              h.div.class("mt-3 flex flex-col gap-4").children(
+                h.div
+                  .class(
+                    "flex items-center gap-3 text-xs text-muted-foreground"
+                  )
+                  .children(
+                    h.span
+                      .attr("aria-hidden", "true")
+                      .class("h-px grow bg-input"),
+                    copy.or,
+                    h.span
+                      .attr("aria-hidden", "true")
+                      .class("h-px grow bg-input")
+                  ),
+                h.div.class("grid gap-3").children(
+                  ...(["GitHub", "Google"] as const).map((provider) =>
+                    h.button
+                      .attrs({ type: "button", disabled: "" })
+                      .class(
+                        buttonClass,
+                        "h-8 w-full gap-1.5 border-input dark:bg-input/30"
+                      )
+                      .children(
+                        h.span
+                          .attrs({
+                            "aria-hidden": "true",
+                            "data-sign-in-provider": provider
+                          })
+                          .class("size-4"),
+                        copy.continueWith.replace("{{provider}}", provider)
+                      )
+                  )
+                ),
+                h.button
+                  .attrs({ type: "button", disabled: "" })
+                  .class("self-center")
+                  .children(copy.forgotPasswordLink),
+                h.div
+                  .class("text-center text-muted-foreground")
+                  .children(
+                    copy.needToCreateAnAccount,
+                    " ",
+                    h.button
+                      .attrs({ type: "button", disabled: "" })
+                      .class("underline underline-offset-2")
+                      .children(copy.signUp)
                   )
               )
           )

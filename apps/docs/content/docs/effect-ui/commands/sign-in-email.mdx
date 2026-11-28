@@ -1,0 +1,22 @@
+---
+title: SignInEmail
+description: Run a typed email and password Command from an Effect UI component.
+---
+
+## Usage
+
+`SignInEmail` sends credentials through the Better Auth Layer provided by `signInEmailLayer(client)`. Run it from `update` and map its result to a component message. Keep values out of the Model: wrap both credential arguments with `Redacted.make`.
+
+## Arguments
+
+| Argument | Type | Behavior |
+| --- | --- | --- |
+| `email` | `Redacted<string>` | The account email. |
+| `password` | `Redacted<string>` | The submitted password, unchanged. |
+| `rememberMe` | `boolean` | Requests a persistent rather than browser-session cookie. |
+
+## Result
+
+The Command returns `Accepted` once the Better Auth client confirms a session, or `Rejected` with a typed reason. It does not return the session, token, or raw server error. The server must independently authorize protected pages.
+
+See [Sign In in Effect UI Kit](/docs/effect-ui-kit/sign-in) for an editable component and a mounting example.

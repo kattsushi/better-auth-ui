@@ -22,6 +22,13 @@ Verification: Bun/Nx, Effect UI Vitest, real shadcn CLI, Playwright Chromium; Ne
 - S16: “Habilitá DevTools solo en desarrollo local y en loopback.” “Observá una transición completa: listo → pendiente → error o éxito.” “Dejá `dispatch` apagado por defecto.” “No captures contraseñas, tokens, cookies ni datos personales en el modelo, trazas o reportes.”
 - S17: “Entregá el resultado comparativo con tres estados claros: probado en automatización, probado manualmente con Neon, y pendiente. No marques como completo lo que no verificaste y no empieces el siguiente flujo hasta que revisemos juntos este slice.”
 
+- S18: “aqui no veo el simil de la documnentacion de react, solo veo Effect UI kit que es el simil a Shadcn/ui” and “en la seccion de storybook de react no esta el storybook de Effect UI kit”.
+- S19: “el comportamiento del required field no es parity con shadcn, tampoco tiene el rememberme”.
+- S20: “el modo dark en storybook no funciona” and “no esta implementado el devtools de effectui”.
+- S21: “mostrar en la documentacion los socials github y google , tambien forgot password y seccion de sign up ( aunque no funcionene debeen estar en el layout de storybook para que salga tambien en el preview de la documentacion y sea parity con shadcn”.
+- S22: “tambien faltan las secciones como ejemplo de codigo y instalacion no esta usando shadcn@latest tienes que fijarte como lo hace y no lo hagas a locall http://127.0.0.1:3001 sino al url de github donde vivira cuando sea deployado”.
+- S23: “no vi que configuraste neon en shadcn y effect ui kit para probar el inicio de session en parity”. S4 authorization and no-secret boundaries still apply.
+
 ## Tasks
 
 - T1 — S1–S4, S9 — Inline + read-only explorer: baseline, historical inventory and preset — done (L2–L4).
@@ -30,7 +37,10 @@ Verification: Bun/Nx, Effect UI Vitest, real shadcn CLI, Playwright Chromium; Ne
 - T4 — S7–S8, S13–S15 — Inline: registry, Storybook and Docs sourced from the component — verified (L7), `50fcd08f` and `2eef8111`.
 - T5 — S14–S17 — Inline + independent verification: Chromium evidence and quality gates — verified (L8–L9), `50fcd08f` and `2eef8111`.
 - T6 — S4, S17 — Inline: manual comparison with Neon — blocked on user-approved endpoint/branch identity and explicit authorization for synthetic test-account/session writes — no commit.
-- T7 — S14, S17 — Human review of the measured visual differences — blocked on acceptance or adjustment decisions from the user; no pixel parity claim.
+- T7 — S14, S17 — Human review of the measured visual differences — feedback received; superseded by T8–T10.
+- T8 — S19–S21 — Inline: correct credential form, Storybook theme/layout and safe local inspector — functional Chromium and MCP evidence in L11.
+- T9 — S18, S21–S22 — Inline: Docs navigation, Sign In usage/install and hosted registry reference — functional Chromium evidence in L11.
+- T10 — S14–S16, S18–S23 — Inline: local tests and Chromium readback passed; independent runtime witness blocked by isolated disk quota. Manual Neon remains T6.
 
 ## Log
 
@@ -199,3 +209,32 @@ Job-55 exit 0: final static Docs build, workspace Oxlint and Oxfmt, and frozen B
 - `gentle-ai review status --cwd=/home/andresdavid/devx-ops/better-auth-ui-effect-ui --contract=gentle-ai.review-integration/v2 --next-transition=true --base-ref=50fcd08f28c1c2285a057e5b9a9660e695dd7162 --committed-only=true`
 
 Live local review: React `/auth/sign-in` on 3000 (isolated synthetic bindings, no live database); Effect UI `/auth/sign-in` on 3100 (disposable SQLite, inspector off); Docs `/docs/effect-ui-kit/sign-in` and Storybook `/storybook/effect-ui-kit/index.html?path=/story/effect-ui-kit-authentication--sign-in` on 3001. No Neon approval provided and no Neon contacted. No other flow touched, no publication.
+
+### L10 — Human feedback
+
+ok tengo feedback [Image#1] aqui no veo el simil de la documnentacion de react, solo veo Effect UI kit que es el simil a Shadcn/ui
+
+[Image#2] en la seccion de storybook de react no esta el storybook de Effect UI kit
+
+[Image#3] el comportamiento del required field no es parity con shadcn, tampoco tiene el rememberme
+
+no vi que configuraste neon en shadcn y effect ui kit para probar el inicio de session en parity
+
+[Image#4] el modo dark en storybook no funciona y no va funcionar cuando implementemos la feature en effect ui kit example
+
+[Image#5] no esta implementado el devtools de effectui
+
+la docunentacion no sigue los lineamientos ni parity de shadcn http://127.0.0.1:3001/docs/shadcn/components/auth/sign-in falta tambien colocar aunque no funcionen al momento mostrar en la documentacion los socials github y google , tambien forgot password y seccion de sign up ( aunque no funcionene debeen estar en el layout de storybook para que salga tambien en el preview de la documentacion y sea parity con shadcn
+
+[Image#6] tambien faltan las secciones como ejemplo de codigo y instalacion no esta usando shadcn@latest tienes que fijarte como lo hace y no lo hagas a locall http://127.0.0.1:3001 sino al url de github donde vivira cuando sea deployado
+
+
+### L11 — Feedback correction evidence
+
+RED job-58: empty submit did not focus Email; job-59: live Docs iframe could not find the GitHub placeholder. The shadcn reference allows browser-native `required`/email validation. The first Effect correction gated inline errors on blur (job-69 passed that interim expectation), but verifier source review indicated shadcn can mark fields touched on change. Job-79 reproduced the actual shadcn Docs preview showing malformed-email feedback before blur. The tightened browser assertion then failed against the interim implementation. Effect now shows on-input validation after editing, keeps native required focus on pristine submit, and sends only fixed validation results to the model rather than credential text. Job-80 exit 0: rebuilt Storybook and registry, typecheck, native tests and Chromium session/validation proof. The Radix Nova checkbox styling preserves the native control and submitted value.
+
+The Storybook canvas uses the same component with explicit preview-only disabled GitHub, Google, Forgot password and Sign Up controls. Toolbar mode changes iframe tokens; Docs keeps its parent theme sync. Job-74 exit 0 verifies the SDK nav option, Storybook menu entry, Usage/Installation/Example and hosted CLI command, disabled controls, dark CSS color scheme and all fixture outcomes without auth/DevTools traffic. Registry URL is the configured Cloudflare Docs domain used by GitHub Actions; generated registry files are not checked in for a GitHub raw URL. No deployment or live registry claim.
+
+Normal fixture `dev` now launches the inspector. It remains unavailable in Neon and production, disabled in Storybook and Docs; `--no-inspect` opts out in local fixture mode. Job-72 exit 0 finds the visible launcher and inspects a selected loopback session across real 401, without dispatch or credentials in the sampled wire. Early diagnostic waits incorrectly relied on individual websocket frames; they now check MCP state directly. Neon remains blocked on explicit approval; no private files opened or remote DB contacted.
+
+The independent verifier confirmed the preview-only controls and fixture/production boundary structurally. Its isolated tar failed with `Disk quota exceeded` before running Chromium (0 independent tests, no runtime verdict). Job-75 passed workspace Oxlint/Oxfmt and compiled static Docs, then failed the combined test target; scoped native rerun and serial Nx job-80 both passed. Job-77 passed the editable shadcn installation; job-78 captured the real dark Storybook and Docs iframe and the open inspector under `examples/effect-ui-kit-example/.test-output/feedback/`. The first capture failure was resolved by using software rendering and element screenshots. Job-82 exit 0 verifies immediate email and short-password errors, recovery after correction, the actual Docs dropdowns, dark Storybook and the visible inspector with dispatch off on final source. Both production example and Storybook outputs lack the local inspector bridge. No bit-exact visual parity asserted. Feedback scope is local only; do not start the next flow or publish.
