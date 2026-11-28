@@ -1,6 +1,8 @@
 import { createAdaptorServer } from "@hono/node-server"
 import { betterAuth, type BetterAuthOptions } from "better-auth"
+import { APIError, createAuthMiddleware } from "better-auth/api"
 import { getMigrations } from "better-auth/db/migration"
+import { username } from "better-auth/plugins"
 import { randomBytes } from "node:crypto"
 import { once } from "node:events"
 import { readFile } from "node:fs/promises"
@@ -19,6 +21,7 @@ const signInPath = "/auth/sign-in"
 const signOutPath = "/auth/sign-out"
 const redirectPath = "/auth/redirect"
 const accountPath = "/settings/account"
+const signUpPath = "/sign-up/email"
 
 async function setupAuth(database: "fixture" | "neon", origin: string) {
   const secret =
@@ -36,7 +39,31 @@ async function setupAuth(database: "fixture" | "neon", origin: string) {
       baseURL: origin,
       secret,
       database: sqlite ?? (await openNeon(process.env)),
-      emailAndPassword: { enabled: true, disableSignUp: true },
+      emailAndPassword: { enabled: true, disableSignUp: !sqlite },
+      ...(sqlite
+        ? {
+            plugins: [username()],
+            hooks: {
+              // The plugin validates supplied usernames but permits omission.
+              before: createAuthMiddleware(({ path, body }) => {
+                const input: unknown = body
+                if (
+                  path === signUpPath &&
+                  (typeof input !== "object" ||
+                    input === null ||
+                    !("username" in input) ||
+                    typeof input.username !== "string" ||
+                    !input.username)
+                ) {
+                  throw new APIError("BAD_REQUEST", {
+                    message: "Username is required."
+                  })
+                }
+                return Promise.resolve()
+              })
+            }
+          }
+        : {}),
       advanced: {
         cookiePrefix: "better-auth-effect-example",
         // Better Auth otherwise skips origin validation under the test runner.
@@ -47,14 +74,15 @@ async function setupAuth(database: "fixture" | "neon", origin: string) {
     if (sqlite) {
       const { runMigrations } = await getMigrations(options)
       await runMigrations()
-      // Seeding is exclusively internal and possible only for a fresh memory database.
-      const seeder = betterAuth({
-        ...options,
-        emailAndPassword: { enabled: true }
-      })
-      await seeder.api.signUpEmail({ body: fixture })
     }
-    return { auth: betterAuth(options), close: () => sqlite?.close() }
+    const auth = betterAuth(options)
+    if (sqlite) {
+      // Seed only the fresh in-memory database, through the same signup policy.
+      await auth.api.signUpEmail({
+        body: { ...fixture, username: "fixture.account" }
+      })
+    }
+    return { auth, close: () => sqlite?.close() }
   } catch (cause) {
     sqlite?.close()
     throw cause
@@ -130,6 +158,15 @@ export async function startExample(options: {
     )
     handle = async (request) => {
       const path = new URL(request.url).pathname
+      if (
+        fixtureMode &&
+        request.method === "POST" &&
+        path === `/api/auth${signUpPath}`
+      ) {
+        const response = await auth.handler(request)
+        response.headers.set("Cache-Control", "no-store")
+        return response
+      }
       if (
         (request.method === "POST" &&
           (path === "/api/auth/sign-in/email" ||

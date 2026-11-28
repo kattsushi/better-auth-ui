@@ -2,6 +2,15 @@
 
 Run `bun nx run effect-ui-kit-example:dev` and open [Sign In](http://127.0.0.1:3100/auth/sign-in). The default Node 26 runtime starts a fresh in-memory SQLite database and seeds the synthetic account from `server/example.ts`. Restarting drops it. No Neon or provider is contacted.
 
+## Fixture registration
+
+The built fixture server accepts `POST /api/auth/sign-up/email` with a name,
+email, username, and password. Better Auth validates the username and
+password and starts a session for the new account immediately. The email
+remains unverified; the fixture does not send verification mail. Use only
+synthetic values. Restarting discards these accounts, and signup is
+unavailable in Neon mode.
+
 ## Installed components
 
 The application mounts `src/components/auth/auth.ts`, which composes the installed Sign In. Both the application and Storybook use files installed by the shadcn CLI. Run `bun run registry:install` here after changing the canonical files under `registry/`. The Auth item pulls in Sign In, which installs Button, Card, Checkbox, Field, Input, Separator, the class helper, and editable Nova CSS from this registry. `src/styles.css` imports the installed semantic token mappings and palette. Set `data-mode` on the document root to select light or dark independently of the palette.
