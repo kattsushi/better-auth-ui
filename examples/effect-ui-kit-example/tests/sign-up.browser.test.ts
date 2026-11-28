@@ -63,10 +63,44 @@ it.each([8, 128])(
         await name.fill("Browser registration")
         await form.getByLabel("Email", { exact: true }).fill(email)
         await form.getByLabel("Username", { exact: true }).fill(username)
-        await form
-          .getByLabel("Password", { exact: true })
-          .fill(` ${"x".repeat(length - 2)} `)
-        await submit.click()
+        const password = form.getByLabel("Password", { exact: true })
+        const value = ` ${"x".repeat(length - 2)} `
+        await password.fill(value)
+        await form.getByRole("button", { name: "Show password" }).press("Enter")
+        expect(await password.getAttribute("type")).toBe("text")
+        const release = Promise.withResolvers<undefined>()
+        await page.route(endpoint, async (route) => {
+          await release.promise
+          await route.continue()
+        })
+        try {
+          await Promise.all([page.waitForRequest(endpoint), submit.click()])
+          expect(await submit.getAttribute("aria-busy")).toBe("true")
+          expect(await submit.isDisabled()).toBe(true)
+          expect(await password.isDisabled()).toBe(true)
+          expect.soft(await password.getAttribute("type")).toBe("password")
+          expect((await password.inputValue()) === value).toBe(true)
+          const footer = page.getByText("Sign In", { exact: true })
+          expect(await footer.isVisible()).toBe(true)
+          const footerState = await footer.evaluate((label: HTMLElement) => ({
+            destination:
+              label.closest("a, [href], [role=link], [role=button]") !== null,
+            tabIndex: label.tabIndex
+          }))
+          expect.soft(footerState).toEqual({ destination: false, tabIndex: -1 })
+          if (!footerState.destination) {
+            await footer.click()
+            await footer.press("Enter")
+            await footer.click({ button: "middle" })
+            await footer.click({ button: "right" })
+          }
+          expect(page.url()).toBe(signUp)
+          expect(page.context().pages()).toHaveLength(1)
+          await form.dispatchEvent("submit")
+          expect(posts).toEqual([endpoint])
+        } finally {
+          release.resolve(undefined)
+        }
         await page.waitForURL(account)
         expect((await page.reload())?.status()).toBe(200)
         await page
@@ -212,10 +246,10 @@ it(
   30_000
 )
 
-it(
-  "accepts typing past 128 characters but visibly rejects submission without an auth request",
-  () =>
-    withSignUp(async (page) => {
+it.each([128, 7])(
+  "rejects 129 characters without an auth request and clears feedback when edited to %i",
+  (length) =>
+    withSignUp(async (page, _origin, requests) => {
       const form = page.getByRole("form", { name: "Sign Up" })
       const password = form.getByLabel("Password", { exact: true })
       const submit = form.getByRole("button", { name: "Sign Up" })
@@ -233,6 +267,28 @@ it(
       expect(await password.getAttribute("aria-invalid")).toBe("true")
       expect((await password.inputValue()).length).toBe(129)
       expect(await submit.isEnabled()).toBe(true)
+      expect(requests).toEqual([])
+      if (length === 128) {
+        await password.press("End")
+        await password.press("Backspace")
+      } else {
+        await password.press("Control+a")
+        await password.pressSequentially("x".repeat(length))
+      }
+      expect((await password.inputValue()).length).toBe(length)
+      expect.soft(await alert.count()).toBe(0)
+      expect.soft(await password.getAttribute("aria-invalid")).toBeNull()
+      expect(requests).toEqual([])
+      if (length === 7) {
+        await submit.click()
+        expect(
+          await password.evaluate(
+            (input: HTMLInputElement) => input.validity.tooShort
+          )
+        ).toBe(true)
+        expect.soft(await alert.count()).toBe(0)
+        expect(requests).toEqual([])
+      }
       expect(new URL(page.url()).pathname).toBe("/auth/sign-up")
     }),
   30_000

@@ -24,7 +24,8 @@ export const SignUpMessage = UiSchema.TaggedEnum({
     password: Schema.Redacted(Schema.String)
   },
   Settled: { outcome: SignUpOutcome },
-  ToggledPassword: {}
+  ToggledPassword: {},
+  EditedPassword: {}
 })
 export const SignUpEvent = UiSchema.TaggedEnum({ Accepted: {} })
 
@@ -71,13 +72,24 @@ export const SignUp = Html.component({
             : copy.tooLong.replace("{{max}}", String(maxPasswordLength))
         return $.evolve({ status: "idle", passwordIssue })
       }
-      return $.evolve({ status: "pending", passwordIssue: undefined }).run(
+      return $.evolve({
+        status: "pending",
+        visible: false,
+        passwordIssue: undefined
+      }).run(
         SignUpEmail.make({ name, email, username, password }).pipe(
           Command.map((outcome) => SignUpMessage.Settled({ outcome }))
         )
       )
     },
-    ToggledPassword: ($) => $.evolve({ visible: !$.model.visible }),
+    ToggledPassword: ($) =>
+      $.model.status === "pending" || $.model.status === "accepted"
+        ? $.model
+        : $.evolve({ visible: !$.model.visible }),
+    EditedPassword: ($) =>
+      $.model.passwordIssue === undefined
+        ? $.model
+        : $.evolve({ passwordIssue: undefined }),
     Settled: ($, { outcome: { _tag: result } }) => {
       if ($.model.status !== "pending") return $.model
       return result === "Accepted"
@@ -142,7 +154,7 @@ export const SignUp = Html.component({
             "data-slot": "field-group"
           })
           .class(nova.group)
-          // No edit messages or controlled values. Redact before dispatch.
+          // Form values stay in the DOM until submit. Redact before dispatch.
           .on(
             "submit",
             ({ fields }) =>
@@ -199,7 +211,9 @@ export const SignUp = Html.component({
                             })
                             .attr("class", nova.inputGroup)
                             .children(
-                              control,
+                              control.on("input", () =>
+                                SignUpMessage.EditedPassword()
+                              ),
                               h.div
                                 .attrs({
                                   "data-slot": "input-group-addon",
@@ -256,7 +270,7 @@ export const SignUp = Html.component({
               .children(
                 copy.alreadyHaveAnAccount,
                 " ",
-                signInHref === null
+                signInHref === null || status === "pending"
                   ? h.span.class(nova.footerLabel).children(copy.signIn)
                   : h.a
                       .attr("href", signInHref)

@@ -9,7 +9,9 @@ it("redacts every field at submit, disables the form while pending, and shows a 
   Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(SignUp, {})
+        const scene = yield* HtmlScene.make(SignUp, {
+          signInHref: "/auth/sign-in"
+        })
         const fields = {
           name: "Synthetic name",
           email: "synthetic@example.test",
@@ -19,8 +21,19 @@ it("redacts every field at submit, disables the form while pending, and shows a 
         const form = HtmlLocator.role("form", { name: "Sign Up" })
         const submit = HtmlLocator.role("button", { name: "Sign Up" })
         const alert = HtmlLocator.role("alert")
+        const password = HtmlLocator.label("Password", { exact: true })
+        const link = HtmlLocator.role("link", { name: /^Sign In$/u })
         scene
           .expectExact()
+          .expect(link)
+          .toHaveAttribute("href", "/auth/sign-in")
+          .fire(
+            HtmlLocator.role("button", { name: "Show password" }),
+            "click",
+            {}
+          )
+          .expect(password)
+          .toHaveAttribute("type", "text")
           .fire(form, "submit", { fields, entries: Object.entries(fields) })
           .expectExact(
             SignUpEmail.make({
@@ -36,8 +49,14 @@ it("redacts every field at submit, disables the form while pending, and shows a 
           const input = HtmlLocator.label(label, { exact: true })
           scene.expect(input).toBeDisabled()
         }
+        scene.expect(password).toHaveAttribute("type", "password")
+        scene.expect(link).toBeAbsent()
         scene
           .resolve(SignUpEmail, { _tag: "Rejected" })
+          .expect(password)
+          .toHaveAttribute("type", "password")
+          .expect(link)
+          .toHaveAttribute("href", "/auth/sign-in")
           .expect(alert)
           .toHaveText("Could not confirm sign-up.")
           .expect(submit)
@@ -124,6 +143,16 @@ it("shows an accessible error for an overlength password without dispatch or acc
           .toHaveText("Must be at most 128 characters")
           .expect(HtmlLocator.role("button", { name: "Sign Up" }))
           .toBeDisabled(false)
+        const password = HtmlLocator.label("Password", { exact: true })
+        scene
+          .expect(password)
+          .toHaveAttribute("aria-invalid", "true")
+          .fire(password, "input", { value: "x".repeat(128) })
+          .expectExact()
+          .expect(HtmlLocator.role("alert"))
+          .toBeAbsent()
+          .expect(password)
+          .toHaveAttribute("aria-invalid", false)
         expect(scene.current.emitted).toEqual([])
       })
     )

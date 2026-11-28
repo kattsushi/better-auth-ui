@@ -25,7 +25,7 @@ These previews mount the installed component with a synthetic `SignUpEmail` Laye
   height={520}
 />
 
-The fixture command never settles. The form is disabled and emits no event.
+The fixture command never settles. The form is disabled, the password is masked, and no event is emitted.
 
 ### Unconfirmed
 
@@ -120,13 +120,13 @@ function mountSignUp(root: HTMLElement, onAccepted: () => void) {
 }
 ```
 
-Call the returned cleanup on unmount. The form requires name, email, username, and password. The local fixture uses Better Auth's default username policy and an 8–128 character password policy; the password starts masked and is sent unchanged. Show/Hide only changes its visibility. Spellcheck, autocorrect, and autocapitalization are off in both states. The form rejects passwords longer than 128 characters without shortening them or sending a request. The example enables `/auth/sign-up` only in its disposable SQLite fixture. Use synthetic values there. Confirmed registration starts a local session and opens Account, which independently authorizes the request. The email stays unverified and no verification mail is sent. Email verification is a separate flow.
+Call the returned cleanup on unmount. The form requires name, email, username, and password. The local fixture uses Better Auth's default username policy and an 8–128 character password policy; the password starts masked and is sent unchanged. Show/Hide only changes its visibility. A valid submission immediately masks the password again without changing its value. Spellcheck, autocorrect, and autocapitalization are off in both states. The form rejects passwords longer than 128 characters without shortening them or sending a request. Editing the password clears the previous length error without submitting; length validation still applies on the next attempt. The example enables `/auth/sign-up` only in its disposable SQLite fixture. Use synthetic values there. Confirmed registration starts a local session and opens Account, which independently authorizes the request. The email stays unverified and no verification mail is sent. Email verification is a separate flow.
 
 The base Nova shadcn Sign Up story has no username plugin. The username-enabled Nova reference uses the real component and plugin with a mock client and no social providers. The paired components show the same registration field order (name, email, username, password), password visibility control, and Sign In footer. The comparison covers the components, not live routes or verification flows.
 
 ## Props
 
-`signInHref?: string | null` controls the Sign In footer. Omit it to hide the footer, or pass `null` to render the styled text without a link, as Storybook does. A string renders an ordinary link below the form. Supply a trusted, app-controlled path (the fixture uses `/auth/sign-in`); do not pass an untrusted redirect value. The link does not submit the form or call auth.
+`signInHref?: string | null` controls the Sign In footer. Omit it to hide the footer, or pass `null` to render the styled text without a link, as Storybook does. A string renders an ordinary link below the form, except while sign-up is pending. During that time the footer is plain text with no destination. Supply a trusted, app-controlled path (the fixture uses `/auth/sign-in`); do not pass an untrusted redirect value. The link does not submit the form or call auth.
 
 ## Events
 
