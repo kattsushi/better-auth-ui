@@ -109,7 +109,24 @@ await test("Auth and standalone items resolve exact dependencies and files witho
         ]
       ]
     )
+    const recoveryOtp = await read("password-recovery-otp")
+    assert.deepEqual(
+      recoveryOtp.registryDependencies,
+      ["nova", "card", "field", "input", "button"].map((name) =>
+        join(output, `${name}.json`)
+      )
+    )
+    assert.deepEqual(
+      recoveryOtp.files.map(({ path, target }) => [path, target]),
+      [
+        [
+          "auth/password-recovery-otp.ts",
+          "~/src/components/auth/password-recovery-otp.ts"
+        ]
+      ]
+    )
     const names = [
+      "password-recovery-otp",
       "verify-email-link",
       "verify-email-otp",
       "sign-up",
@@ -152,7 +169,7 @@ await test("Auth and standalone items resolve exact dependencies and files witho
         )
       }
     }
-    assert.equal(targets.size, 17)
+    assert.equal(targets.size, 18)
   } finally {
     await rm(output, { recursive: true })
   }

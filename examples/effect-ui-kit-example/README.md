@@ -146,6 +146,22 @@ From the repository root, run the isolated HTTP proof:
 bun nx run effect-ui-kit-example:test:browser -- tests/password-recovery.fixture.browser.test.ts
 ```
 
+### Install the standalone recovery view
+
+Generate the local registry from this directory as above, then add the view to
+a consumer that supplies the private Effect UI SDK:
+
+```bash
+bun --no-env-file x --no-install shadcn add /absolute/path/to/registry/password-recovery-otp.json --yes
+```
+
+Mount `PasswordRecoveryOtp` with the `RequestPasswordResetOtp` and
+`ResetPasswordOtp` Layers. The email, code and new password stay in the form
+until submission. The view does not store the address for another page, send
+on mount, or start a session. It emits `PasswordReset` with no payload only on
+confirmed success. The app owns navigation and can supply a trusted
+`signInHref`; the view does not activate the fixture or mount a route.
+
 ## Inspect the synthetic example
 
 The normal `dev` command displays Effect UI DevTools when using the disposable fixture. It is also available explicitly via `bun nx run effect-ui-kit-example:dev:inspect`. To start fixture development without the inspector, run `node server/run.ts --dev --no-inspect` from this directory. The loopback MCP endpoint is `http://127.0.0.1:4781/mcp`. Dispatch is disabled; the inspector refuses Neon mode. Run `CHROMIUM_PATH=/usr/bin/chromium node scripts/check-inspector.ts` from this directory to check the transition without printing Model payloads. Skip `CHROMIUM_PATH` to use Playwright's installed Chromium.

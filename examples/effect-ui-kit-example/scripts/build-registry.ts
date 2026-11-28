@@ -120,6 +120,17 @@ const items: readonly Item[] = [
     files: [
       ["auth/verify-email-link.ts", "src/components/auth/verify-email-link.ts"]
     ]
+  },
+  {
+    name: "password-recovery-otp",
+    title: "Password Recovery OTP",
+    items: ["nova", "card", "field", "input", "button"],
+    files: [
+      [
+        "auth/password-recovery-otp.ts",
+        "src/components/auth/password-recovery-otp.ts"
+      ]
+    ]
   }
 ]
 
