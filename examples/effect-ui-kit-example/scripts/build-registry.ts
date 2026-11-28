@@ -1,38 +1,129 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { isAbsolute, join } from "node:path"
+import { parseArgs } from "node:util"
 
-const source = new URL("../src/", import.meta.url)
-const output = new URL(
-  "../../../apps/docs/public/r/effect-ui-kit/",
-  import.meta.url
-)
-const paths = ["sign-in.ts", "sign-in.css"] as const
-const files = await Promise.all(
-  paths.map(async (path) => ({
-    path,
-    type: "registry:file",
-    target: `~/src/components/auth/${path}`,
-    content: await readFile(new URL(path, source), "utf8")
-  }))
-)
+const source = new URL("../registry/", import.meta.url)
+const docs = new URL("../../../apps/docs/public/r/", import.meta.url)
+const hostedBase = "https://better-auth-ui.com/r/effect-ui-kit/"
+const { values } = parseArgs({ options: { local: { type: "string" } } })
+const local = values.local
+if (local !== undefined && !isAbsolute(local)) {
+  throw new Error("--local must be an absolute output directory")
+}
+const destinations =
+  local === undefined
+    ? [new URL("effect-ui-kit/", docs), new URL("styles/effect-ui-kit/", docs)]
+    : [local]
+const itemAddress = (name: string) =>
+  local === undefined
+    ? `${hostedBase}${name}.json`
+    : join(local, `${name}.json`)
 
-await mkdir(output, { recursive: true })
-await writeFile(
-  new URL("sign-in.json", output),
-  `${JSON.stringify(
+const kit = [
+  "effect@4.1.6",
+  "@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9d672ab",
+  "@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9d672ab"
+]
+
+type Item = {
+  readonly name: string
+  readonly title: string
+  readonly files: readonly (readonly [source: string, target: string])[]
+  readonly dependencies?: readonly string[]
+  readonly items?: readonly string[]
+  readonly type?: "registry:ui" | "registry:style"
+}
+
+const primitives = [
+  "button",
+  "field",
+  "input",
+  "checkbox",
+  "separator"
+] as const
+
+const items: readonly Item[] = [
+  {
+    name: "cn",
+    title: "Tailwind class merging",
+    dependencies: ["tailwind-merge@3.4.0"],
+    files: [["lib/cn.ts", "src/components/lib/cn.ts"]]
+  },
+  ...primitives.map((name): Item => ({
+    name,
+    title: name[0]?.toUpperCase() + name.slice(1),
+    type: "registry:ui",
+    dependencies: kit,
+    items: ["cn"],
+    files: [[`ui/${name}.ts`, `src/components/ui/${name}.ts`]]
+  })),
+  {
+    name: "nova",
+    title: "Nova theme",
+    type: "registry:style",
+    files: [
+      ["theme/tokens.css", "src/styles/registry/tokens.css"],
+      ["theme/nova.css", "src/styles/registry/nova.css"]
+    ]
+  },
+  {
+    name: "card",
+    title: "Card",
+    type: "registry:ui",
+    dependencies: kit,
+    files: [["ui/card.ts", "src/components/ui/card.ts"]]
+  },
+  {
+    name: "sign-in",
+    title: "Sign In",
+    dependencies: kit,
+    items: ["nova", "card", ...primitives],
+    files: [
+      ["auth/sign-in.ts", "src/components/auth/sign-in.ts"],
+      ["auth/sign-in.css", "src/components/auth/sign-in.css"]
+    ]
+  },
+  {
+    name: "auth-view",
+    title: "Auth",
+    items: ["sign-in"],
+    files: [["auth/auth.ts", "src/components/auth/auth.ts"]]
+  }
+]
+
+await Promise.all(
+  destinations.map((directory) => mkdir(directory, { recursive: true }))
+)
+for (const item of items) {
+  const files = await Promise.all(
+    item.files.map(async ([path, target]) => ({
+      path,
+      type: "registry:file",
+      target: `~/${target}`,
+      content: await readFile(new URL(path, source), "utf8")
+    }))
+  )
+  const content = `${JSON.stringify(
     {
       $schema: "https://ui.shadcn.com/schema/registry-item.json",
-      name: "sign-in",
-      type: "registry:component",
-      title: "Sign In",
-      description: "An editable email/password form for Effect UI Kit.",
-      dependencies: [
-        "effect@4.1.6",
-        "@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9d672ab",
-        "@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9d672ab"
-      ],
+      name: item.name,
+      type: item.type ?? "registry:component",
+      title: item.title,
+      dependencies: item.dependencies,
+      registryDependencies: item.items?.map(itemAddress),
       files
     },
     null,
     2
   )}\n`
-)
+  await Promise.all(
+    destinations.map((directory) =>
+      writeFile(
+        typeof directory === "string"
+          ? join(directory, `${item.name}.json`)
+          : new URL(`${item.name}.json`, directory),
+        content
+      )
+    )
+  )
+}

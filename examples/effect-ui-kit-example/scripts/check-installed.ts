@@ -1,10 +1,17 @@
 import assert from "node:assert/strict"
+import tailwindcss from "@tailwindcss/vite"
 import { chromium } from "playwright"
 import { build, preview } from "vite"
 
 const root = process.argv[2]
 assert.ok(root, "expected scratch consumer root")
-await build({ root, configFile: false, envDir: false, logLevel: "warn" })
+await build({
+  root,
+  configFile: false,
+  envDir: false,
+  logLevel: "warn",
+  plugins: [tailwindcss()]
+})
 const server = await preview({
   root,
   configFile: false,
@@ -29,6 +36,14 @@ try {
         .evaluate((element) => getComputedStyle(element).outlineWidth),
       "2px"
     )
+    const card = page.locator('[data-slot="card"]')
+    const background = () =>
+      card.evaluate((element) => getComputedStyle(element).backgroundColor)
+    assert.equal(await background(), "oklch(1 0 0)")
+    await page.locator("html").evaluate((documentRoot) => {
+      documentRoot.dataset["mode"] = "dark"
+    })
+    assert.equal(await background(), "oklch(0.205 0 0)")
     await page
       .getByLabel("Email", { exact: true })
       .fill("synthetic@example.test")
