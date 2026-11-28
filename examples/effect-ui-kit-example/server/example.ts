@@ -92,7 +92,10 @@ async function setupAuth(database: "fixture" | "neon", origin: string) {
 async function assets(path: string, fixtureMode: boolean) {
   if (
     path === signInPath ||
-    (fixtureMode && (path === signOutPath || path === redirectPath))
+    (fixtureMode &&
+      (path === signOutPath ||
+        path === redirectPath ||
+        path === "/auth/sign-up"))
   ) {
     let html = await readFile(
       new URL("../dist/index.html", import.meta.url),

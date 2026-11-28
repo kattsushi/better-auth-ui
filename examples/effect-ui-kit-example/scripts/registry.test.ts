@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 
 const builder = fileURLToPath(new URL("./build-registry.ts", import.meta.url))
 
-await test("Auth and standalone session components install the exact files without duplicate targets", async () => {
+await test("Auth and standalone items resolve exact dependencies and files without duplicate targets", async () => {
   const output = await mkdtemp(join(tmpdir(), "effect-ui-registry-test-"))
   try {
     const result = spawnSync(process.execPath, [builder, "--local", output], {
@@ -68,7 +68,19 @@ await test("Auth and standalone session components install the exact files witho
       authRedirect.files.map(({ path, target }) => [path, target]),
       [["auth/auth-redirect.ts", "~/src/components/auth/auth-redirect.ts"]]
     )
+    const signUp = await read("sign-up")
+    assert.deepEqual(
+      signUp.registryDependencies,
+      ["nova", "card", "field", "input", "button"].map((name) =>
+        join(output, `${name}.json`)
+      )
+    )
+    assert.deepEqual(
+      signUp.files.map(({ path, target }) => [path, target]),
+      [["auth/sign-up.ts", "~/src/components/auth/sign-up.ts"]]
+    )
     const names = [
+      "sign-up",
       "auth-redirect",
       "sign-out",
       "auth-view",
@@ -108,7 +120,7 @@ await test("Auth and standalone session components install the exact files witho
         )
       }
     }
-    assert.equal(targets.size, 14)
+    assert.equal(targets.size, 15)
   } finally {
     await rm(output, { recursive: true })
   }

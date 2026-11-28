@@ -52,7 +52,10 @@ if (dev) {
           // Keep the Vite SPA fallback from serving fixture-only routes.
           ...(database === "fixture"
             ? {}
-            : { "^/auth/(?:sign-out|redirect)/?(?:\\?|$)": backend.origin })
+            : {
+                "^/auth/(?:sign-out|redirect|sign-up)/?(?:\\?|$)":
+                  backend.origin
+              })
         }
       }
     })

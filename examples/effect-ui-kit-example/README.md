@@ -4,12 +4,28 @@ Run `bun nx run effect-ui-kit-example:dev` and open [Sign In](http://127.0.0.1:3
 
 ## Fixture registration
 
-The built fixture server accepts `POST /api/auth/sign-up/email` with a name,
-email, username, and password. Better Auth validates the username and
+Open [Sign Up](http://127.0.0.1:3100/auth/sign-up) in the disposable fixture.
+The form submits a name, email, username, and password to
+`POST /api/auth/sign-up/email` and opens Account only after confirming the session. Better Auth validates the username and
 password and starts a session for the new account immediately. The email
 remains unverified; the fixture does not send verification mail. Use only
 synthetic values. Restarting discards these accounts, and signup is
 unavailable in Neon mode.
+
+Sign Up is a standalone registry item that installs the Nova theme, Card,
+Field, Input (including InputGroup), Button, and their shared class helper.
+It also requires the private `@better-auth-ui/effect-ui` SDK. The example
+uses the workspace package; a separate consumer must supply the SDK locally
+before using Sign Up.
+
+Generate the local registry from this directory, then run shadcn in a disposable
+consumer, pointing it at the generated `sign-up.json` by absolute path. The
+install includes shared targets, so review those before using `--overwrite` in
+an existing app.
+
+```bash
+node scripts/build-registry.ts --local "$PWD/.test-output/registry"
+```
 
 ## Installed components
 
