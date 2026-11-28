@@ -52,6 +52,26 @@ into a private, in-process capture callback; there is no capture URL or log.
 The verification page and endpoints are absent in Neon mode. This flow does not
 support passwordless sign-in, password recovery, or email changes.
 
+Link verification is a separate, test-only path. It requires a direct SQLite
+`startExample` instance with no `publicOrigin` override and an explicit private
+`captureVerificationLink` callback. The ordinary dev server and Neon do not
+expose it, and there is no link UI, mail transport, capture endpoint, or
+implicit send. Tests request a link with `POST /api/auth/send-verification-email`
+using the current account's email. The captured `GET /api/auth/verify-email`
+link expires after five minutes, is superseded by a resend from the same
+session, and works only in the initiating, still-signed-in session. Better Auth
+validates the link and verifies the address without replacing the session or
+redirecting. The test must keep the captured URL private; the HTTP acknowledgement
+contains no delivery data.
+
+The link fixture test refuses to start if `DEBUG`, `DEBUG_FILE`, `PWDEBUG`,
+`PWDEBUGIMPL`, `NODE_DEBUG`, or `NODE_DEBUG_NATIVE` is nonempty. It also checks
+Playwright's lowercase `npm_config_` and `npm_package_config_` aliases for
+`PWDEBUG` and `PWDEBUGIMPL`. This guard does not change the environment or
+affect other tests. Run this Vitest file with its standalone Playwright request
+contexts, without attaching a debugger or enabling tracing, HAR, or recording
+through external instrumentation.
+
 ## Installed components
 
 The application mounts `src/components/auth/auth.ts`, which composes the installed Sign In. Both the application and Storybook use files installed by the shadcn CLI. Run `bun run registry:install` here after changing the canonical files under `registry/`. The Auth item pulls in Sign In, which installs Button, Card, Checkbox, Field, Input, Separator, the class helper, and editable Nova CSS from this registry. `src/styles.css` imports the installed semantic token mappings and palette. Set `data-mode` on the document root to select light or dark independently of the palette.

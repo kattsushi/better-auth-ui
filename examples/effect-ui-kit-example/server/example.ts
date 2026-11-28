@@ -10,6 +10,10 @@ import { DatabaseSync } from "node:sqlite"
 import { fixtureContinuationMeta } from "../src/auth-redirect.ts"
 import { openNeon } from "./database.ts"
 import {
+  type CaptureVerificationLink,
+  fixtureEmailLink
+} from "./fixture-email-verification-link.ts"
+import {
   type CaptureVerificationOtp,
   fixtureEmailOtp,
   fixtureVerificationResponse,
@@ -29,11 +33,14 @@ const signOutPath = "/auth/sign-out"
 const redirectPath = "/auth/redirect"
 const accountPath = "/settings/account"
 const signUpPath = "/sign-up/email"
+const signOutAuthPath = "/api/auth/sign-out"
+const sessionPath = "/api/auth/get-session"
 
 async function setupAuth(
   database: "fixture" | "neon",
   origin: string,
-  captureVerificationOtp?: CaptureVerificationOtp
+  captureVerificationOtp?: CaptureVerificationOtp,
+  link?: ReturnType<typeof fixtureEmailLink>
 ) {
   const secret =
     database === "fixture"
@@ -53,7 +60,12 @@ async function setupAuth(
       emailAndPassword: { enabled: true, disableSignUp: !sqlite },
       ...(sqlite
         ? {
-            plugins: [username(), fixtureEmailOtp(captureVerificationOtp)],
+            plugins: [
+              username(),
+              fixtureEmailOtp(captureVerificationOtp),
+              ...(link ? [link.plugin] : [])
+            ],
+            ...(link ? { emailVerification: link.emailVerification } : {}),
             hooks: {
               // The plugin validates supplied usernames but permits omission.
               before: createAuthMiddleware(({ path, body }) => {
@@ -147,6 +159,8 @@ export async function startExample(options: {
   publicOrigin?: string
   /** Opt-in, in-process capture for a disposable fixture test only. */
   captureVerificationOtp?: CaptureVerificationOtp
+  /** Opt-in, private delivery for a direct disposable fixture test only. */
+  captureVerificationLink?: CaptureVerificationLink
 }) {
   let handle: (request: Request) => Promise<Response> = () =>
     Promise.resolve(new Response(null, { status: 503 }))
@@ -168,14 +182,20 @@ export async function startExample(options: {
     throw new Error("Missing HTTP listener")
   const origin = `http://${hostname}:${String(address.port)}`
   const fixtureMode = options.database === "fixture"
+  const link =
+    fixtureMode &&
+    options.publicOrigin === undefined &&
+    options.captureVerificationLink
+      ? fixtureEmailLink(origin, options.captureVerificationLink)
+      : undefined
   try {
     const { auth, close } = await setupAuth(
       options.database,
       options.publicOrigin ?? origin,
-      options.captureVerificationOtp
+      options.captureVerificationOtp,
+      link
     )
-    handle = async (request) => {
-      const path = new URL(request.url).pathname
+    const dispatch = async (request: Request, path: string) => {
       if (fixtureMode && request.method === "POST") {
         if (path === `/api/auth${sendVerificationPath}`) {
           return fixtureVerificationResponse(
@@ -202,8 +222,8 @@ export async function startExample(options: {
       if (
         (request.method === "POST" &&
           (path === "/api/auth/sign-in/email" ||
-            (fixtureMode && path === "/api/auth/sign-out"))) ||
-        (request.method === "GET" && path === "/api/auth/get-session")
+            (fixtureMode && path === signOutAuthPath))) ||
+        (request.method === "GET" && path === sessionPath)
       )
         return auth.handler(request)
       if (request.method !== "GET") return new Response(null, { status: 404 })
@@ -238,6 +258,39 @@ export async function startExample(options: {
       return (
         (await assets(path, fixtureMode)) ?? new Response(null, { status: 404 })
       )
+    }
+    handle = (request) => {
+      const url = new URL(request.url)
+      const path = url.pathname
+      if (link?.matches(path)) {
+        return link.handle(request, url, {
+          send: (headers, email) =>
+            auth.api.sendVerificationEmail({
+              headers,
+              body: { email },
+              asResponse: true
+            }),
+          verify: (headers, token) =>
+            auth.api.verifyEmail({
+              headers,
+              query: { token },
+              asResponse: true
+            })
+        })
+      }
+      const run = () => dispatch(request, path)
+      // Order OTP, sign-out and session reads that can refresh/delete a session
+      // against link operations, without changing their existing handlers.
+      if (
+        link &&
+        ((request.method === "POST" &&
+          (path === signOutAuthPath ||
+            path === `/api/auth${verifyEmailPath}`)) ||
+          (request.method === "GET" &&
+            (path === sessionPath || path === accountPath)))
+      )
+        return link.serialize(run)
+      return run()
     }
     return {
       origin,
