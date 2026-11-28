@@ -4,16 +4,62 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev": "node server/run.ts --dev",
+    "dev:inspect": "node server/run.ts --dev --inspect",
+    "build": "vite build",
+    "start": "node server/run.ts",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
+    "registry:build": "node scripts/build-registry.ts",
+    "storybook": "storybook dev --host 127.0.0.1 --port 6009",
+    "storybook:build": "storybook build --output-dir storybook-static",
+    "storybook:docs:build": "STORYBOOK_BASE_PATH=/storybook/effect-ui-kit/ storybook build --output-dir ../../apps/docs/public/storybook/effect-ui-kit"
   },
   "dependencies": {
     "@better-auth-ui/effect-ui": "workspace:*",
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9d672ab",
     "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9d672ab",
-    "effect": "4.1.6"
+    "@fontsource-variable/geist": "5.3.0",
+    "@hono/node-server": "^2.1.11",
+    "@neondatabase/serverless": "1.0.2",
+    "@tailwindcss/vite": "4.3.2",
+    "better-auth": "1.7.2",
+    "drizzle-orm": "0.45.2",
+    "effect": "4.1.6",
+    "tailwindcss": "4.3.2"
   },
   "devDependencies": {
+    "@effect/platform-node": "4.1.6",
+    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9d672ab",
+    "@storybook/html-vite": "10.5.10",
+    "playwright": "1.62.1",
+    "shadcn": "4.19.0",
+    "storybook": "10.5.10",
     "vite": "8.2.1",
     "vitest": "4.1.9"
+  },
+  "nx": {
+    "targets": {
+      "dev:inspect": {
+        "continuous": true
+      },
+      "storybook:docs:build": {
+        "outputs": [
+          "{workspaceRoot}/apps/docs/public/storybook/effect-ui-kit"
+        ]
+      },
+      "registry:build": {
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/src/sign-in.ts",
+          "{projectRoot}/src/sign-in.css",
+          "{projectRoot}/scripts/build-registry.ts",
+          "{workspaceRoot}/bun.lock"
+        ],
+        "outputs": [
+          "{workspaceRoot}/apps/docs/public/r/effect-ui-kit"
+        ]
+      }
+    }
   }
 }

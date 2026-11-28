@@ -1,5 +1,10 @@
 import { Command } from "@effect/ui"
-import { Schema } from "effect"
+import { Effect, type Layer, Redacted, Schema } from "effect"
+import {
+  type AuthClient,
+  getAuthErrorCode,
+  type SignInEmailParams
+} from "@better-auth-ui/core/credentials"
 
 export {
   localization,
@@ -29,3 +34,46 @@ export class SignInEmail extends Command.Service<SignInEmail>()(
     success: SignInOutcome
   }
 ) {}
+
+/** Adapt a vanilla Better Auth client without retaining response or session payloads. */
+export function signInEmailLayer(
+  client: Pick<AuthClient, "signIn" | "getSession">
+): Layer.Layer<SignInEmail> {
+  return SignInEmail.toLayer(({ email, password, rememberMe }) =>
+    Effect.tryPromise({
+      try: async (signal): Promise<typeof SignInOutcome.Type> => {
+        const params = {
+          email: Redacted.value(email),
+          password: Redacted.value(password),
+          rememberMe,
+          fetchOptions: { signal, throw: true }
+        } satisfies SignInEmailParams<AuthClient>
+        await client.signIn.email(params)
+        const { data } = await client.getSession({
+          query: { disableCookieCache: true },
+          fetchOptions: { signal }
+        })
+        return data?.session.userId === data?.user.id && data
+          ? { _tag: "Accepted" }
+          : { _tag: "Rejected", reason: "unavailable" }
+      },
+      catch: (cause): typeof SignInFailure.Type => {
+        const code = getAuthErrorCode(cause)
+        if (code === "INVALID_EMAIL_OR_PASSWORD") return "credentials"
+        if (
+          cause &&
+          typeof cause === "object" &&
+          "status" in cause &&
+          cause.status === 429
+        ) {
+          return "rateLimited"
+        }
+        return "unavailable"
+      }
+    }).pipe(
+      Effect.catch((reason) =>
+        Effect.succeed({ _tag: "Rejected" as const, reason })
+      )
+    )
+  )
+}

@@ -2,8 +2,10 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "exactOptionalPropertyTypes": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
     "customConditions": [],
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "tests", "vite.config.ts", ".storybook"]
+  "include": ["src", "server", "scripts", "tests", "*.config.ts", ".storybook"]
 }

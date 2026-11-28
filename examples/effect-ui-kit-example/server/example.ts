@@ -1,0 +1,159 @@
+import { createAdaptorServer } from "@hono/node-server"
+import { betterAuth, type BetterAuthOptions } from "better-auth"
+import { getMigrations } from "better-auth/db/migration"
+import { randomBytes } from "node:crypto"
+import { once } from "node:events"
+import { readFile } from "node:fs/promises"
+import { DatabaseSync } from "node:sqlite"
+import { openNeon } from "./database.ts"
+
+export const fixture = {
+  name: "Example account",
+  email: "synthetic@example.test",
+  password: "synthetic-password"
+}
+
+export const hostname = "127.0.0.1"
+const signInPath = "/auth/sign-in"
+const accountPath = "/settings/account"
+
+async function setupAuth(database: "fixture" | "neon", origin: string) {
+  const secret =
+    database === "fixture"
+      ? randomBytes(32).toString("hex")
+      : process.env["BETTER_AUTH_SECRET"]
+  if (!secret || secret.length < 32)
+    throw new Error(
+      "Set a dedicated BETTER_AUTH_SECRET of at least 32 characters."
+    )
+  const sqlite =
+    database === "fixture" ? new DatabaseSync(":memory:") : undefined
+  try {
+    const options = {
+      baseURL: origin,
+      secret,
+      database: sqlite ?? (await openNeon(process.env)),
+      emailAndPassword: { enabled: true, disableSignUp: true },
+      advanced: { cookiePrefix: "better-auth-effect-example" },
+      logger: { disabled: true }
+    } satisfies BetterAuthOptions
+    if (sqlite) {
+      const { runMigrations } = await getMigrations(options)
+      await runMigrations()
+      // Seeding is exclusively internal and possible only for a fresh memory database.
+      const seeder = betterAuth({
+        ...options,
+        emailAndPassword: { enabled: true }
+      })
+      await seeder.api.signUpEmail({ body: fixture })
+    }
+    return { auth: betterAuth(options), close: () => sqlite?.close() }
+  } catch (cause) {
+    sqlite?.close()
+    throw cause
+  }
+}
+
+async function assets(path: string) {
+  if (path === signInPath) {
+    return new Response(
+      await readFile(new URL("../dist/index.html", import.meta.url), "utf8"),
+      {
+        headers: { "Content-Type": "text/html; charset=utf-8" }
+      }
+    )
+  }
+  if (!/^\/assets\/[\w.-]+\.(?:js|css|woff2?)$/u.test(path)) return undefined
+  const suffix = path.split(".").at(-1)
+  const type =
+    suffix === "js"
+      ? "text/javascript"
+      : suffix === "css"
+        ? "text/css"
+        : suffix === "woff2"
+          ? "font/woff2"
+          : "font/woff"
+  const body = await readFile(new URL(`../dist${path}`, import.meta.url)).catch(
+    () => undefined
+  )
+  if (!body) return undefined
+  return new Response(new Uint8Array(body), {
+    headers: { "Content-Type": type }
+  })
+}
+
+export async function startExample(options: {
+  port: number
+  database: "fixture" | "neon"
+  publicOrigin?: string
+}) {
+  let handle: (request: Request) => Promise<Response> = () =>
+    Promise.resolve(new Response(null, { status: 503 }))
+  const server = createAdaptorServer({
+    overrideGlobalObjects: false,
+    fetch: (request) => handle(request)
+  })
+  const closeServer = () =>
+    new Promise<void>((resolveClose, reject) => {
+      server.close((error) => {
+        if (error) reject(error)
+        else resolveClose()
+      })
+    })
+  server.listen(options.port, hostname)
+  await once(server, "listening")
+  const address = server.address()
+  if (!address || typeof address === "string")
+    throw new Error("Missing HTTP listener")
+  const origin = `http://${hostname}:${String(address.port)}`
+  try {
+    const { auth, close } = await setupAuth(
+      options.database,
+      options.publicOrigin ?? origin
+    )
+    handle = async (request) => {
+      const path = new URL(request.url).pathname
+      if (
+        (request.method === "POST" && path === "/api/auth/sign-in/email") ||
+        (request.method === "GET" && path === "/api/auth/get-session")
+      )
+        return auth.handler(request)
+      if (request.method !== "GET") return new Response(null, { status: 404 })
+      if (path === accountPath) {
+        const session = await auth.api.getSession({ headers: request.headers })
+        const headers = { "Cache-Control": "no-store" }
+        if (!session || session.session.userId !== session.user.id) {
+          return new Response(null, {
+            status: 303,
+            headers: { ...headers, Location: signInPath }
+          })
+        }
+        return new Response(
+          '<!doctype html><html lang="en"><meta charset="utf-8"><title>Account</title><h1>Account</h1></html>',
+          {
+            headers: { ...headers, "Content-Type": "text/html; charset=utf-8" }
+          }
+        )
+      }
+      if (path === "/")
+        return new Response(null, {
+          status: 303,
+          headers: { Location: signInPath }
+        })
+      return (await assets(path)) ?? new Response(null, { status: 404 })
+    }
+    return {
+      origin,
+      close: async () => {
+        try {
+          await closeServer()
+        } finally {
+          close()
+        }
+      }
+    }
+  } catch (cause) {
+    await closeServer()
+    throw cause
+  }
+}

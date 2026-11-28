@@ -1,0 +1,29 @@
+# Effect UI Kit Example
+
+Run `bun nx run effect-ui-kit-example:dev` and open [Sign In](http://127.0.0.1:3100/auth/sign-in). The default Node 26 runtime starts a fresh in-memory SQLite database and seeds the synthetic account from `server/example.ts`. Restarting drops it. No Neon or provider is contacted.
+
+## Inspect the synthetic example
+
+Run `bun nx run effect-ui-kit-example:dev:inspect` instead of `dev`. The loopback MCP endpoint is `http://127.0.0.1:4781/mcp`. Dispatch is disabled; the inspector refuses Neon mode. Run `CHROMIUM_PATH=/usr/bin/chromium node scripts/check-inspector.ts` from this directory to check the transition without printing Model payloads. Skip `CHROMIUM_PATH` to use Playwright's installed Chromium.
+
+## Use an explicitly approved Neon database
+
+Have the database owner verify the actual Neon project, branch and endpoint IDs in the Neon console. A non-production-looking name is not sufficient. Confirm a dedicated synthetic credential account and permission to write its sessions. Do not connect or migrate until the owner has approved the destination.
+
+| Example | Private local file | Variables |
+| --- | --- | --- |
+| shadcn React | `.dev.vars` in `examples/start-shadcn-example` | `DATABASE_URL`, `BETTER_AUTH_SECRET`. Cloudflare/Vite declares only their names in local serve; it resolves values as Worker secrets. |
+| Effect UI Kit | `neon.local.env` in this directory | `AUTH_DATABASE=neon`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `NEON_APPROVED_HOST`, `NEON_APPROVED_DATABASE`. Node loads the explicit file, not Vite. |
+
+Use distinct session secrets and fresh browser contexts for the two examples. Neither file nor its values belongs in commits or reports. Before starting React, the owner must confirm the URL in its private config matches the approved destination. For Effect UI Kit use `node --env-file=neon.local.env server/run.ts --dev`. It checks the exact approved host and database before connecting, then reads only schema metadata and lists any missing columns. It never migrates or seeds Neon. No sign-up or non-credential auth endpoints are exposed.
+
+## Verify
+
+```bash
+bun nx run effect-ui-kit-example:build
+bun nx run effect-ui-kit-example:test
+bun nx run effect-ui-kit-example:test:browser
+bun nx run effect-ui-kit-example:storybook
+```
+
+Storybook uses a synthetic response Layer and doesn't access the example's auth handler or DevTools.
