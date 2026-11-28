@@ -1,12 +1,14 @@
 import {
+  sendVerificationOtpLayer,
   sessionStatusLayer,
   signInEmailLayer,
   signOutLayer,
-  signUpEmailLayer
+  signUpEmailLayer,
+  verifyEmailOtpLayer
 } from "@better-auth-ui/effect-ui"
 import { BrowserHost } from "@effect/ui/html"
 import { createAuthClient } from "better-auth/client"
-import { usernameClient } from "better-auth/client/plugins"
+import { emailOTPClient, usernameClient } from "better-auth/client/plugins"
 import { Effect, Layer } from "effect"
 import {
   authRedirectPath,
@@ -18,6 +20,7 @@ import { Auth } from "./components/auth/auth"
 import { AuthRedirect } from "./components/auth/auth-redirect"
 import { SignOut } from "./components/auth/sign-out"
 import { SignUp } from "./components/auth/sign-up"
+import { VerifyEmailOtp } from "./components/auth/verify-email-otp"
 import "./styles.css"
 import "./components/auth/sign-in.css"
 
@@ -70,6 +73,26 @@ function start() {
   const fixtureEnabled = Boolean(
     document.head.querySelector(`meta[name="${name}"][content="${content}"]`)
   )
+  if (url.pathname === "/auth/verify-email") {
+    if (!fixtureEnabled) return
+    document.title = "Verify Email · Effect UI Kit Example"
+    root.className = "grid min-h-svh place-items-center px-4"
+    const verification = createAuthClient({ plugins: [emailOTPClient()] })
+    const app = BrowserHost.mount(VerifyEmailOtp, {}, root, {
+      onEmit: () => {
+        window.location.replace("/settings/account")
+      }
+    }).pipe(
+      Layer.provide(
+        Layer.merge(
+          sendVerificationOtpLayer(verification),
+          verifyEmailOtpLayer(verification)
+        )
+      )
+    )
+    Effect.runFork(Layer.launch(app))
+    return
+  }
   if (url.pathname === "/auth/sign-up") {
     if (!fixtureEnabled) return
     document.title = "Sign Up · Effect UI Kit Example"

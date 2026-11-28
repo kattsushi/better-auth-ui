@@ -232,7 +232,6 @@ it("keeps the provider origin guard and admits only the two POST paths", () =>
       expect((await caller.post(`${prefix}${path}`)).status()).toBe(404)
       expect((await caller.get(`${prefix}${path}`)).status()).toBe(404)
     }
-    expect((await caller.get("/auth/verify-email")).status()).toBe(404)
     expect((await session(caller))?.user.emailVerified).toBe(false)
     expect(fixture.captures).toBe(0)
   }))

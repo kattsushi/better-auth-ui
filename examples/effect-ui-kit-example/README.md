@@ -27,7 +27,18 @@ an existing app.
 node scripts/build-registry.ts --local "$PWD/.test-output/registry"
 ```
 
-## Fixture email verification transport
+## Fixture email verification
+
+Sign in to the disposable SQLite fixture and open **Verify email** from Account.
+Request a code explicitly, then enter the six digits. Successful confirmation
+returns to Account with the same session. An acknowledgement does not mean a
+code was delivered: the fixture has no mail transport.
+
+The standalone `verify-email-otp.json` registry item installs the view, Nova
+theme, Card, Input, Button, and shared class helper. Generate the local registry
+as above and add the item through shadcn in a consumer that already supplies the
+private `@better-auth-ui/effect-ui` SDK. The view emits `Verified` without a
+payload; the consuming application owns navigation.
 
 The disposable SQLite fixture exposes `POST /api/auth/email-otp/send-verification-otp`
 and `POST /api/auth/email-otp/verify-email`. Both require a current session and
@@ -38,8 +49,8 @@ not send anything or require verification.
 
 By default the fixture does not deliver mail. Disposable fixture tests can opt
 into a private, in-process capture callback; there is no capture URL or log.
-These endpoints are absent in Neon mode. This slice does not add a verification
-page, passwordless sign-in, password recovery, or email changes.
+The verification page and endpoints are absent in Neon mode. This flow does not
+support passwordless sign-in, password recovery, or email changes.
 
 ## Installed components
 

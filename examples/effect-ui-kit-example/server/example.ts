@@ -106,7 +106,8 @@ async function assets(path: string, fixtureMode: boolean) {
     (fixtureMode &&
       (path === signOutPath ||
         path === redirectPath ||
-        path === "/auth/sign-up"))
+        path === "/auth/sign-up" ||
+        path === "/auth/verify-email"))
   ) {
     let html = await readFile(
       new URL("../dist/index.html", import.meta.url),
@@ -218,8 +219,12 @@ export async function startExample(options: {
         const signOutLink = fixtureMode
           ? `<a href="${signOutPath}">Sign Out</a>`
           : ""
+        const verificationLink =
+          fixtureMode && !session.user.emailVerified
+            ? '<a href="/auth/verify-email">Verify email</a>'
+            : ""
         return new Response(
-          `<!doctype html><html lang="en"><meta charset="utf-8"><title>Account</title><h1>Account</h1>${signOutLink}</html>`,
+          `<!doctype html><html lang="en"><meta charset="utf-8"><title>Account</title><h1>Account</h1>${signOutLink}${verificationLink}</html>`,
           {
             headers: { ...headers, "Content-Type": "text/html; charset=utf-8" }
           }

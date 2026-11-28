@@ -104,6 +104,14 @@ const items: readonly Item[] = [
     name: "auth-redirect",
     title: "Auth Redirect",
     files: [["auth/auth-redirect.ts", "src/components/auth/auth-redirect.ts"]]
+  },
+  {
+    name: "verify-email-otp",
+    title: "Verify Email OTP",
+    items: ["nova", "card", "input", "button"],
+    files: [
+      ["auth/verify-email-otp.ts", "src/components/auth/verify-email-otp.ts"]
+    ]
   }
 ]
 

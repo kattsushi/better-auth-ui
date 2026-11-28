@@ -53,7 +53,7 @@ if (dev) {
           ...(database === "fixture"
             ? {}
             : {
-                "^/auth/(?:sign-out|redirect|sign-up)/?(?:\\?|$)":
+                "^/auth/(?:sign-out|redirect|sign-up|verify-email)/?(?:\\?|$)":
                   backend.origin
               })
         }
