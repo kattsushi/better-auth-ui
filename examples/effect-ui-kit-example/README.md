@@ -16,6 +16,23 @@ cmp registry/auth/sign-out.ts src/components/auth/sign-out.ts
 
 In the fixture, follow the **Sign Out** link from Account. Opening or reloading the page does not revoke the session. Activate the **Sign Out** button to mount the component, show the Nova spinner, and ask Better Auth to sign out via POST. Only confirmed success returns to Sign In; an unconfirmed result stays on the page with an alert and does not retry automatically. Unlike the Radix example, this route requires explicit activation and is available only in the disposable fixture.
 
+Auth Redirect is also standalone. With the same working directory and local
+registry build as above, install it with:
+
+```bash
+bun --no-env-file x --no-install shadcn add "$PWD/.test-output/registry/auth-redirect.json" --yes --overwrite
+cmp registry/auth/auth-redirect.ts src/components/auth/auth-redirect.ts
+```
+
+Open [the fixture continuation](http://127.0.0.1:3100/auth/redirect?next=%2Fsettings%2Faccount%3Ftab%3Dprofile%23details).
+It checks the session once. If signed out, sign in with the synthetic account
+to return to the continuation before opening Account. The example only accepts
+the same-origin Account path in `next`, with its query and fragment preserved;
+other values fall back to Account. If the session check is unavailable, the
+page shows an alert and does not navigate. Only fixture-served HTML enables
+Sign In to resume a continuation. Without that marker, or without a valid
+return, Sign In opens Account directly.
+
 ## Inspect the synthetic example
 
 The normal `dev` command displays Effect UI DevTools when using the disposable fixture. It is also available explicitly via `bun nx run effect-ui-kit-example:dev:inspect`. To start fixture development without the inspector, run `node server/run.ts --dev --no-inspect` from this directory. The loopback MCP endpoint is `http://127.0.0.1:4781/mcp`. Dispatch is disabled; the inspector refuses Neon mode. Run `CHROMIUM_PATH=/usr/bin/chromium node scripts/check-inspector.ts` from this directory to check the transition without printing Model payloads. Skip `CHROMIUM_PATH` to use Playwright's installed Chromium.

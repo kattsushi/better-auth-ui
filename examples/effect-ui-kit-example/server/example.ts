@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto"
 import { once } from "node:events"
 import { readFile } from "node:fs/promises"
 import { DatabaseSync } from "node:sqlite"
+import { fixtureContinuationMeta } from "../src/auth-redirect.ts"
 import { openNeon } from "./database.ts"
 
 export const fixture = {
@@ -16,6 +17,7 @@ export const fixture = {
 export const hostname = "127.0.0.1"
 const signInPath = "/auth/sign-in"
 const signOutPath = "/auth/sign-out"
+const redirectPath = "/auth/redirect"
 const accountPath = "/settings/account"
 
 async function setupAuth(database: "fixture" | "neon", origin: string) {
@@ -60,13 +62,22 @@ async function setupAuth(database: "fixture" | "neon", origin: string) {
 }
 
 async function assets(path: string, fixtureMode: boolean) {
-  if (path === signInPath || (fixtureMode && path === signOutPath)) {
-    return new Response(
-      await readFile(new URL("../dist/index.html", import.meta.url), "utf8"),
-      {
-        headers: { "Content-Type": "text/html; charset=utf-8" }
-      }
+  if (
+    path === signInPath ||
+    (fixtureMode && (path === signOutPath || path === redirectPath))
+  ) {
+    let html = await readFile(
+      new URL("../dist/index.html", import.meta.url),
+      "utf8"
     )
+    if (fixtureMode) {
+      const { name, content } = fixtureContinuationMeta
+      const marker = `<meta name="${name}" content="${content}">`
+      html = html.replace("</head>", `${marker}</head>`)
+    }
+    return new Response(html, {
+      headers: { "Content-Type": "text/html; charset=utf-8" }
+    })
   }
   if (!/^\/assets\/[\w.-]+\.(?:js|css|woff2?)$/u.test(path)) return undefined
   const suffix = path.split(".").at(-1)

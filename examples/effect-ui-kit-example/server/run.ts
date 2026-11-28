@@ -1,3 +1,4 @@
+import { fixtureContinuationMeta } from "../src/auth-redirect.ts"
 import { hostname, startExample } from "./example.ts"
 
 const dev = process.argv.includes("--dev")
@@ -26,17 +27,32 @@ if (dev) {
     const { createServer } = await import("vite")
     const frontend = await createServer({
       mode: inspect ? "inspect" : "development",
+      plugins:
+        database === "fixture"
+          ? [
+              {
+                name: "effect-ui-fixture-continuation",
+                transformIndexHtml: () => [
+                  {
+                    tag: "meta",
+                    attrs: fixtureContinuationMeta,
+                    injectTo: "head"
+                  }
+                ]
+              }
+            ]
+          : [],
       server: {
         host: hostname,
         port,
         strictPort: true,
         proxy: {
           "^/api/auth(?:/|$)": backend.origin,
-          "^/settings/account$": backend.origin,
-          // Keep the Vite SPA fallback from serving the fixture-only route.
+          "^/settings/account(?:\\?|$)": backend.origin,
+          // Keep the Vite SPA fallback from serving fixture-only routes.
           ...(database === "fixture"
             ? {}
-            : { "^/auth/sign-out/?(?:\\?|$)": backend.origin })
+            : { "^/auth/(?:sign-out|redirect)/?(?:\\?|$)": backend.origin })
         }
       }
     })

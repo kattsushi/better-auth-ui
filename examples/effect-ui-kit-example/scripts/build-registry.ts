@@ -93,6 +93,11 @@ const items: readonly Item[] = [
     name: "sign-out",
     title: "Sign Out",
     files: [["auth/sign-out.ts", "src/components/auth/sign-out.ts"]]
+  },
+  {
+    name: "auth-redirect",
+    title: "Auth Redirect",
+    files: [["auth/auth-redirect.ts", "src/components/auth/auth-redirect.ts"]]
   }
 ]
 
