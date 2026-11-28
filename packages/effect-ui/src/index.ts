@@ -21,6 +21,8 @@ export {
   signOutLayer
 } from "./session"
 
+export { SignUpEmail, SignUpOutcome, signUpEmailLayer } from "./sign-up-email"
+
 export const SignInFailure = Schema.Literals([
   "credentials",
   "rateLimited",

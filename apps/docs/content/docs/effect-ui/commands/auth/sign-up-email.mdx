@@ -1,0 +1,41 @@
+---
+title: SignUpEmail
+description: Register with email, username, and password and confirm the new account's session.
+---
+
+## Layer
+
+Enable email/password registration and the Better Auth `username()` plugin on the server. Use `usernameClient()` on your same-origin vanilla client:
+
+```ts
+import { signUpEmailLayer } from "@better-auth-ui/effect-ui"
+import { createAuthClient } from "better-auth/client"
+import { usernameClient } from "better-auth/client/plugins"
+
+const registration = signUpEmailLayer(
+  createAuthClient({ plugins: [usernameClient()] })
+)
+```
+
+Provide `registration` to the component Layer. This SDK reference does not install a registration form.
+
+## Required fields
+
+| Field | Value |
+| --- | --- |
+| Name | Non-blank display name |
+| Email | Account address, trimmed and lowercased |
+| Username | Non-blank username, validated and normalized by the server plugin |
+| Password | 8–128 characters, sent unchanged |
+
+Read the four values on submission and use `Redacted.make` on each value when calling `SignUpEmail.make({ name, email, username, password })`. Keep raw values out of the Model and messages; map the Command result to a message containing only the `SignUpOutcome`.
+
+## Result
+
+- `Accepted`: Better Auth acknowledged signup with session issuance, and a new session read matched the returned user. The read bypasses caches and disables refresh. The server must still authorize protected requests independently.
+- `Rejected`: Required input was blank or the password was outside the supported length. No request was sent.
+- `Unconfirmed`: Signup or the matching session could not be confirmed. An account may already exist. Stay on the page; do not automatically resubmit.
+
+The Command does not navigate, sign in separately, retry, or expose user IDs, tokens, session records, or provider errors. Canceling the Command does not roll back an account the server may have created.
+
+Account creation does not verify the address. The Command does not send verification mail or manage verification. Server configuration controls mail and session issuance; if the server requires verification before issuing a session or disables automatic sign-in on signup, account creation can remain unconfirmed here.
