@@ -1,0 +1,125 @@
+---
+title: <VerifyEmailLink />
+description: Request an email verification link for the current signed-in account and show its independently checked status.
+---
+
+## Preview
+
+Try **Send Link** and **Resend Link** in Ready. All previews use simulated commands: they send no email, make no auth requests, and never navigate.
+
+### Ready
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-link--ready"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email Link ready"
+  height={290}
+/>
+
+### Pending
+
+This fixture stays pending to show how the view prevents duplicate requests.
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-link--pending"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email Link pending"
+  height={290}
+/>
+
+### Acknowledged
+
+The service accepted a request. That does not prove delivery or verify the account.
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-link--acknowledged"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email Link acknowledged"
+  height={290}
+/>
+
+### Unconfirmed
+
+The view shows a generic error. The user can try again; the view does not retry on its own.
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-link--unconfirmed"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email Link unconfirmed"
+  height={290}
+/>
+
+### Verified
+
+The app supplied a fresh verified status. This preview does not simulate opening a link.
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-link--verified"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email Link verified"
+  height={290}
+/>
+
+### Unavailable
+
+Without a reliable account status, the view does not offer to send a link.
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-link--unavailable"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email Link unavailable"
+  height={290}
+/>
+
+## Installation
+
+Supply the **private** `@better-auth-ui/effect-ui` SDK locally first. The registry adds the view, Nova theme, Card, Button, and their shared class helper. It does not install the SDK.
+
+Generate the local registry from `examples/effect-ui-kit-example`:
+
+```bash
+node scripts/build-registry.ts --local "$PWD/.test-output/registry"
+```
+
+Set `REGISTRY_ITEM` to the absolute path of the resulting `verify-email-link.json` in the consumer, then add it with the pinned CLI:
+
+<Tabs items={["npm", "pnpm", "yarn", "bun"]}>
+<Tab value="npm">
+
+```bash
+npx shadcn@4.19.0 add "$REGISTRY_ITEM"
+```
+
+</Tab>
+<Tab value="pnpm">
+
+```bash
+pnpm dlx shadcn@4.19.0 add "$REGISTRY_ITEM"
+```
+
+</Tab>
+<Tab value="yarn">
+
+```bash
+yarn dlx shadcn@4.19.0 add "$REGISTRY_ITEM"
+```
+
+</Tab>
+<Tab value="bun">
+
+```bash
+bunx shadcn@4.19.0 add "$REGISTRY_ITEM"
+```
+
+</Tab>
+</Tabs>
+
+## Usage
+
+Mount `VerifyEmailLink` with `{ status }` and provide the [SendVerificationEmail](/docs/effect-ui/commands/auth/send-verification-email) command Layer. Supply `unverified` or `verified` from a fresh, authenticated server read for the current account; use `unavailable` if you cannot establish that state. The view takes no address, link, or callback, and it does not emit a verification event.
+
+The example only exposes the flow in its opted-in, direct SQLite test fixture. In that fixture the link is confirmed by the server in the same signed-in session that requested it, without creating a new session. The browser test returns manually to the clean route to read the updated account status. Account access is checked separately. This is not [OTP verification](/docs/effect-ui-kit/components/auth/verify-email-otp), passwordless sign-in, or account recovery.
+
+## Nova comparison
+
+The reference is Nova's **base Verify Email** story with a mock client, not the live example's OTP override. Nova starts at an inbox handoff with a resend cooldown. Effect starts before the first request and allows another deliberate request after acknowledgement without showing a countdown. Both offer an explicit resend; Effect does not include Nova's inbox affordance or Sign In footer. Nova's story does not cover the verified or unavailable account states. The comparison does not establish pixel parity, real delivery, or hosted verification.
