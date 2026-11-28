@@ -6,6 +6,7 @@
     "auth/auth",
     "auth/sign-in",
     "auth/sign-out",
-    "auth/auth-redirect"
+    "auth/auth-redirect",
+    "auth/sign-up"
   ]
 }

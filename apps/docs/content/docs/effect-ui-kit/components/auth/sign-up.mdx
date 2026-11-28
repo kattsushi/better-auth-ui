@@ -1,0 +1,138 @@
+---
+title: <SignUp />
+description: Register with name, email, username, and password, then confirm the new account's session.
+---
+
+## Preview
+
+These previews mount the installed component with a synthetic `SignUpEmail` Layer. Ready opens with an empty form. The other previews submit generated fixture values to demonstrate a fixed outcome and clear the fields. No preview contacts an auth service, creates an account or session, sends mail, or navigates. Do not enter real account details.
+
+### Ready
+
+<ZaidanStory
+  storyId="effect-ui-kit-sign-up--ready"
+  basePath="/storybook/effect-ui-kit"
+  title="Sign Up ready"
+  height={520}
+/>
+
+### Pending
+
+<ZaidanStory
+  storyId="effect-ui-kit-sign-up--pending"
+  basePath="/storybook/effect-ui-kit"
+  title="Sign Up pending"
+  height={520}
+/>
+
+The fixture command never settles. The form is disabled and emits no event.
+
+### Unconfirmed
+
+<ZaidanStory
+  storyId="effect-ui-kit-sign-up--unconfirmed"
+  basePath="/storybook/effect-ui-kit"
+  title="Sign Up unconfirmed"
+  height={520}
+/>
+
+The form stays in place, shows “Could not confirm sign-up.”, and emits no event. With a real backend, an unconfirmed result can mean the account already exists. Do not retry automatically.
+
+### Accepted
+
+<ZaidanStory
+  storyId="effect-ui-kit-sign-up--accepted"
+  basePath="/storybook/effect-ui-kit"
+  title="Sign Up accepted"
+  height={520}
+/>
+
+The form stays disabled. The preview displays the payload-free `Accepted` event without navigating.
+
+## Installation
+
+**Private SDK prerequisite:** `@better-auth-ui/effect-ui` is private. The example takes it from this workspace; a separate consumer must supply a local copy before installing or using this component. The registry only installs component source and its UI dependencies; it does not provide the SDK.
+
+For a disposable local consumer configured for the Effect Kit, generate the local registry from `examples/effect-ui-kit-example`:
+
+```bash
+node scripts/build-registry.ts --local "$PWD/.test-output/registry"
+```
+
+In the consumer, set `REGISTRY_ITEM` to the absolute path of that generated `sign-up.json`. The commands below use that local file, not a published registry item.
+
+<Tabs items={["npm", "pnpm", "yarn", "bun"]}>
+<Tab value="npm">
+
+```bash
+npx shadcn@latest add "$REGISTRY_ITEM"
+```
+
+</Tab>
+<Tab value="pnpm">
+
+```bash
+pnpm dlx shadcn@latest add "$REGISTRY_ITEM"
+```
+
+</Tab>
+<Tab value="yarn">
+
+```bash
+yarn dlx shadcn@latest add "$REGISTRY_ITEM"
+```
+
+</Tab>
+<Tab value="bun">
+
+```bash
+bunx shadcn@latest add "$REGISTRY_ITEM"
+```
+
+</Tab>
+</Tabs>
+
+## Usage
+
+Import `SignUp` from the installed app source. Provide the [SignUpEmail SDK command](/docs/effect-ui/commands/auth/sign-up-email) with a same-origin client that has the username plugin. This real transport example is for the disposable local fixture only; the previews above do not use it.
+
+```ts
+import { signUpEmailLayer } from "@better-auth-ui/effect-ui"
+import { BrowserHost } from "@effect/ui/html"
+import { createAuthClient } from "better-auth/client"
+import { usernameClient } from "better-auth/client/plugins"
+import { Effect, Fiber, Layer } from "effect"
+import { SignUp } from "@/components/auth/sign-up"
+
+const registration = signUpEmailLayer(
+  createAuthClient({ plugins: [usernameClient()] })
+)
+
+function mountSignUp(root: HTMLElement, onAccepted: () => void) {
+  const app = BrowserHost.mount(SignUp, {}, root, {
+    onEmit: ({ _tag }) => {
+      if (_tag === "Accepted") onAccepted()
+    }
+  }).pipe(Layer.provide(registration))
+
+  const fiber = Effect.runFork(Layer.launch(app))
+  return () => Effect.runFork(Fiber.interrupt(fiber))
+}
+```
+
+Call the returned cleanup on unmount. The form requires name, email, username, and password. The local fixture uses Better Auth's default username policy and an 8–128 character password policy; the password is sent unchanged. The example enables `/auth/sign-up` only in its disposable SQLite fixture. Use synthetic values there. Confirmed registration starts a local session and opens Account, which independently authorizes the request. The email stays unverified and no verification mail is sent. Email verification is a separate flow.
+
+The base Nova shadcn Sign Up story has no username plugin. The username-enabled Nova reference uses the real component and plugin with a mock client and no social providers. It matches the registration field order (name, email, username, password) but still includes Nova's password visibility control and Sign In footer; this is not a comparison of live routes or verification flows.
+
+## Props
+
+`SignUp` takes no props.
+
+## Events
+
+<TypeTable type={{
+  Accepted: {
+    type: '{ _tag: "Accepted" }',
+    description: "Emitted only after the command confirms the new account's matching session. Carries no account or session data. The app owns navigation."
+  }
+}} />

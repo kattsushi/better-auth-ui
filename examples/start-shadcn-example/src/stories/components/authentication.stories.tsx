@@ -11,6 +11,7 @@ import { SignOut } from "@/components/auth/sign-out"
 import { SignUp } from "@/components/auth/sign-up"
 import { VerifyEmail } from "@/components/auth/verify-email"
 import { Toaster } from "@/components/ui/sonner"
+import { usernamePlugin } from "@/lib/auth/username-plugin"
 
 import {
   createStoryQueryClient,
@@ -146,6 +147,30 @@ export const SignUpPreview: Story = {
       await expect(storyActions.signUpEmail).toHaveBeenCalled()
     })
   }
+}
+
+export const UsernameSignUpPreview: StoryObj<AuthStoryArgs> = {
+  name: "Sign up with username (fixture)",
+  render: ({ redirectTo }) => (
+    <AuthProvider
+      authClient={storyAuthClient}
+      Link={StoryLink}
+      navigate={storyActions.navigate}
+      queryClient={createStoryQueryClient()}
+      redirectTo={redirectTo}
+      plugins={[
+        usernamePlugin({
+          usernamePrefix: "@",
+          localization: { usernamePlaceholder: "username" }
+        })
+      ]}
+    >
+      <main className="flex min-h-screen w-full items-center justify-center bg-background p-6 text-foreground">
+        <SignUp />
+      </main>
+      <Toaster />
+    </AuthProvider>
+  )
 }
 
 export const ForgotPasswordPreview: Story = {
