@@ -246,9 +246,13 @@ export const PasswordRecoveryOtp = Html.component({
                 resetStep &&
                   Button(h, {
                     variant: "outline",
-                    props: { type: "button", disabled: pending },
-                    onPress: message.ReturnedToRequest()
-                  }).children("Request another code")
+                    props: { type: "button", disabled: pending }
+                  })
+                    // A synchronous patch can reuse this node as the submit button.
+                    .on("click", message.ReturnedToRequest(), {
+                      preventDefault: "always"
+                    })
+                    .children("Request another code")
               ),
           signInHref !== undefined &&
             h.p
