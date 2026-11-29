@@ -107,6 +107,28 @@ const items: readonly Item[] = [
     files: [["auth/auth-redirect.ts", "src/components/auth/auth-redirect.ts"]]
   },
   {
+    name: "forgot-password",
+    title: "ForgotPassword",
+    items: ["nova", "card", "field", "input", "button", "reset-link-sent"],
+    files: [
+      ["auth/forgot-password.ts", "src/components/auth/forgot-password.ts"]
+    ]
+  },
+  {
+    name: "reset-link-sent",
+    title: "ResetLinkSent",
+    items: ["nova", "card", "button"],
+    files: [
+      ["auth/reset-link-sent.ts", "src/components/auth/reset-link-sent.ts"]
+    ]
+  },
+  {
+    name: "reset-password",
+    title: "ResetPassword",
+    items: ["nova", "card", "field", "input", "button"],
+    files: [["auth/reset-password.ts", "src/components/auth/reset-password.ts"]]
+  },
+  {
     name: "verify-email-otp",
     title: "Verify Email OTP",
     items: ["nova", "card", "input", "button"],

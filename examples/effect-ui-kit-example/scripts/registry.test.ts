@@ -154,7 +154,27 @@ await test("Auth and standalone items build from src alone with exact dependenci
         ]
       ]
     )
+    const recoveryByLink = [
+      [
+        "forgot-password",
+        ["nova", "card", "field", "input", "button", "reset-link-sent"]
+      ],
+      ["reset-link-sent", ["nova", "card", "button"]],
+      ["reset-password", ["nova", "card", "field", "input", "button"]]
+    ] as const
+    for (const [name, dependencies] of recoveryByLink) {
+      const item = await read(name)
+      assert.deepEqual(
+        item.registryDependencies,
+        dependencies.map((dependency) => join(output, `${dependency}.json`))
+      )
+      assert.deepEqual(
+        item.files.map(({ path, target }) => [path, target]),
+        [[`auth/${name}.ts`, `~/src/components/auth/${name}.ts`]]
+      )
+    }
     const names = [
+      ...recoveryByLink.map(([name]) => name),
       "password-recovery-otp",
       "verify-email-link",
       "verify-email-otp",
@@ -188,7 +208,7 @@ await test("Auth and standalone items build from src alone with exact dependenci
         )
       }
     }
-    assert.equal(targets.size, 18)
+    assert.equal(targets.size, 21)
   } finally {
     await rm(scratch, { recursive: true })
   }

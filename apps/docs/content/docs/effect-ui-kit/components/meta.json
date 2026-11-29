@@ -5,11 +5,14 @@
     "---Auth---",
     "auth/auth",
     "auth/sign-in",
+    "auth/sign-up",
     "auth/sign-out",
     "auth/auth-redirect",
-    "auth/sign-up",
+    "auth/forgot-password",
+    "auth/reset-link-sent",
+    "auth/reset-password",
+    "auth/password-recovery-otp",
     "auth/verify-email-otp",
-    "auth/verify-email-link",
-    "auth/password-recovery-otp"
+    "auth/verify-email-link"
   ]
 }
