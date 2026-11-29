@@ -5,27 +5,18 @@ description: Show a circular user image with an initials fallback and loading st
 
 ## Usage
 
-<ZaidanStory
-  storyId="effect-ui-kit-user--user-avatar"
-  basePath="/storybook/effect-ui-kit"
-  title="UserAvatar"
-  height={220}
-/>
+<UserAvatarPreview />
 
 ```ts
-import { Html } from "@effect/ui/html"
-import { Schema } from "effect"
 import { UserAvatar } from "@/components/user/user-avatar"
 
-export const UserAvatarSection = Html.component({
-  name: "UserAvatarSection",
-  model: Schema.Null,
-  message: Schema.Never
-}).make({
-  init: () => null,
-  update: ({ model }) => model,
-  view: (h) => UserAvatar(h, { props: { user: { name: "Ada Lovelace", image: "/avatars/ada.webp" } } })
-})
+// In the parent component’s .make(...) options:
+view: (h) =>
+  UserAvatar(h, {
+    props: {
+      user: { name: "Ada Lovelace", image: "/avatars/daveycodez.png" }
+    }
+  })
 ```
 
 Pass an image URL only if your app trusts its source. The avatar shows its fallback while the image loads or if loading fails.

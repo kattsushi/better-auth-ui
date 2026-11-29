@@ -13,19 +13,10 @@ description: An editable email and password form.
 />
 
 ```ts
-import { Html } from "@effect/ui/html"
-import { Schema } from "effect"
 import { SignIn } from "@/components/auth/sign-in"
 
-export const SignInSection = Html.component({
-  name: "SignInSection",
-  model: Schema.Null,
-  message: Schema.Never
-}).make({
-  init: () => null,
-  update: ({ model }) => model,
-  view: (h) => SignIn(h, { onEmit: { SignedIn: () => undefined } })
-})
+// In the parent component’s .make(...) options:
+view: (h) => SignIn(h, { onEmit: { SignedIn: () => undefined } })
 ```
 
 Provide the [SignInEmail Layer](/docs/effect-ui/commands/auth/sign-in-email) when launching the app. The provider, recovery, and registration controls in the preview are inactive.

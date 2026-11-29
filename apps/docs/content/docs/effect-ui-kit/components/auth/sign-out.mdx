@@ -13,19 +13,10 @@ description: Sign out the current browser session and handle confirmation before
 />
 
 ```ts
-import { Html } from "@effect/ui/html"
-import { Schema } from "effect"
 import { SignOut } from "@/components/auth/sign-out"
 
-export const SignOutSection = Html.component({
-  name: "SignOutSection",
-  model: Schema.Null,
-  message: Schema.Never
-}).make({
-  init: () => null,
-  update: ({ model }) => model,
-  view: (h) => SignOut(h, { onEmit: { SignedOut: () => undefined } })
-})
+// In the parent component’s .make(...) options:
+view: (h) => SignOut(h, { onEmit: { SignedOut: () => undefined } })
 ```
 
 Provide [`signOutLayer`](/docs/effect-ui/commands/auth/sign-out) in the app Layer.

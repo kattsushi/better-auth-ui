@@ -13,20 +13,10 @@ description: Request an email verification link for the current signed-in accoun
 />
 
 ```ts
-import { Html } from "@effect/ui/html"
-import { Schema } from "effect"
 import { VerifyEmailLink } from "@/components/auth/verify-email-link"
 
-export const VerifyEmailPage = Html.component({
-  name: "VerifyEmailPage",
-  props: Schema.Struct({ status: Schema.Literals(["unverified", "verified", "unavailable"]) }),
-  model: Schema.Null,
-  message: Schema.Never
-}).make({
-  init: () => null,
-  update: ({ model }) => model,
-  view: (h) => VerifyEmailLink(h, { props: { status: h.props.status } })
-})
+// In the parent component’s .make(...) options:
+view: (h) => VerifyEmailLink(h, { props: { status: h.props.status } })
 ```
 
 The host resolves the verification status and provides `sendVerificationEmailLayer`. Use the [one-time code variant](./verify-email-otp) only when your app uses email OTP.

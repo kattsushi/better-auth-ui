@@ -13,19 +13,13 @@ description: Show a user's avatar, primary label, and optional email subtitle.
 />
 
 ```ts
-import { Html } from "@effect/ui/html"
-import { Schema } from "effect"
 import { UserView } from "@/components/user/user-view"
 
-export const UserViewSection = Html.component({
-  name: "UserViewSection",
-  model: Schema.Null,
-  message: Schema.Never
-}).make({
-  init: () => null,
-  update: ({ model }) => model,
-  view: (h) => UserView(h, { props: { user: { name: "Ada Lovelace", email: "ada@example.test" } } })
-})
+// In the parent component’s .make(...) options:
+view: (h) =>
+  UserView(h, {
+    props: { user: { name: "Ada Lovelace", email: "ada@example.test" } }
+  })
 ```
 
 This compact view is read-only. Supply profile fields from your app; it does not fetch them or render account settings.

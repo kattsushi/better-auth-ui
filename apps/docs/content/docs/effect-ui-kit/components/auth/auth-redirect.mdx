@@ -13,19 +13,13 @@ description: Check session status and let your app decide where to navigate next
 />
 
 ```ts
-import { Html } from "@effect/ui/html"
-import { Schema } from "effect"
 import { AuthRedirect } from "@/components/auth/auth-redirect"
 
-export const AuthRedirectSection = Html.component({
-  name: "AuthRedirectSection",
-  model: Schema.Null,
-  message: Schema.Never
-}).make({
-  init: () => null,
-  update: ({ model }) => model,
-  view: (h) => AuthRedirect(h, { onEmit: { Continue: () => undefined, SignIn: () => undefined } })
-})
+// In the parent component’s .make(...) options:
+view: (h) =>
+  AuthRedirect(h, {
+    onEmit: { Continue: () => undefined, SignIn: () => undefined }
+  })
 ```
 
 Provide `sessionStatusLayer` in the app Layer. Let the parent handle the destination.
