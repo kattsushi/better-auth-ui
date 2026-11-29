@@ -13,19 +13,19 @@ description: Open a keyboard-accessible account menu with links for the current 
 />
 
 ```ts
-import { BrowserHost } from "@effect/ui/html"
-import { Effect, Fiber, Layer } from "effect"
+import { Html } from "@effect/ui/html"
+import { Schema } from "effect"
 import { UserButton } from "@/components/user/user-button"
 
-function mountUserButton(root: HTMLElement) {
-  const app = BrowserHost.mount(UserButton, {
-    user: { name: "Ada Lovelace", email: "ada@example.test" },
-    settingsHref: "/settings/account",
-    signOutHref: "/auth/sign-out"
-  }, root)
-  const fiber = Effect.runFork(Layer.launch(app))
-  return () => Effect.runFork(Fiber.interrupt(fiber))
-}
+export const UserButtonSection = Html.component({
+  name: "UserButtonSection",
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ({ model }) => model,
+  view: (h) => UserButton(h, { props: { signInHref: "/auth/sign-in", signUpHref: "/auth/sign-up" } })
+})
 ```
 
 UserButton renders links. It does not read the session, sign the user out, or implement account switching. Pass destinations from your app's routing configuration, not from untrusted input.

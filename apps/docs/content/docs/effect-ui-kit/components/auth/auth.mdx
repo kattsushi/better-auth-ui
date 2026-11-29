@@ -13,11 +13,19 @@ description: An authentication view that composes SignIn.
 />
 
 ```ts
-import { BrowserHost } from "@effect/ui/html"
+import { Html } from "@effect/ui/html"
+import { Schema } from "effect"
 import { Auth } from "@/components/auth/auth"
-import "@/components/auth/sign-in.css"
 
-const app = BrowserHost.mount(Auth, {}, root)
+export const AuthSection = Html.component({
+  name: "AuthSection",
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ({ model }) => model,
+  view: (h) => Auth(h, { onEmit: { SignedIn: () => undefined } })
+})
 ```
 
 Provide the [SignInEmail Layer](/docs/effect-ui/commands/auth/sign-in-email) when launching the app. Auth currently renders only SignIn.

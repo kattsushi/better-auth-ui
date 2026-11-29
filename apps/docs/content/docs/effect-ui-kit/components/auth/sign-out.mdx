@@ -13,23 +13,22 @@ description: Sign out the current browser session and handle confirmation before
 />
 
 ```ts
-import { signOutLayer } from "@better-auth-ui/effect-ui"
-import { BrowserHost } from "@effect/ui/html"
-import { createAuthClient } from "better-auth/client"
-import { Effect, Layer } from "effect"
+import { Html } from "@effect/ui/html"
+import { Schema } from "effect"
 import { SignOut } from "@/components/auth/sign-out"
 
-const authClient = createAuthClient()
-
-// Call after the user activates Sign Out.
-function mountSignOut(root: HTMLElement) {
-  const app = BrowserHost.mount(SignOut, {}, root, {
-    onEmit: () => window.location.replace("/auth/sign-in")
-  }).pipe(Layer.provide(signOutLayer(authClient)))
-
-  return Effect.runFork(Layer.launch(app))
-}
+export const SignOutSection = Html.component({
+  name: "SignOutSection",
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ({ model }) => model,
+  view: (h) => SignOut(h, { onEmit: { SignedOut: () => undefined } })
+})
 ```
+
+Provide [`signOutLayer`](/docs/effect-ui/commands/auth/sign-out) in the app Layer.
 
 ## Installation
 

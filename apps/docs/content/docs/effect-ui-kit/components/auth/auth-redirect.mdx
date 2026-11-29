@@ -13,26 +13,22 @@ description: Check session status and let your app decide where to navigate next
 />
 
 ```ts
-import { sessionStatusLayer } from "@better-auth-ui/effect-ui"
-import { BrowserHost } from "@effect/ui/html"
-import { createAuthClient } from "better-auth/client"
-import { Effect, Fiber, Layer } from "effect"
+import { Html } from "@effect/ui/html"
+import { Schema } from "effect"
 import { AuthRedirect } from "@/components/auth/auth-redirect"
 
-const authClient = createAuthClient()
-
-function mountAuthRedirect(
-  root: HTMLElement,
-  destinationFor: (intent: "Continue" | "SignIn") => string
-) {
-  const app = BrowserHost.mount(AuthRedirect, {}, root, {
-    onEmit: ({ _tag }) => window.location.replace(destinationFor(_tag))
-  }).pipe(Layer.provide(sessionStatusLayer(authClient)))
-
-  const fiber = Effect.runFork(Layer.launch(app))
-  return () => Effect.runFork(Fiber.interrupt(fiber))
-}
+export const AuthRedirectSection = Html.component({
+  name: "AuthRedirectSection",
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ({ model }) => model,
+  view: (h) => AuthRedirect(h, { onEmit: { Continue: () => undefined, SignIn: () => undefined } })
+})
 ```
+
+Provide `sessionStatusLayer` in the app Layer. Let the parent handle the destination.
 
 ## Installation
 

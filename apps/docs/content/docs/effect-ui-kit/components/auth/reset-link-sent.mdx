@@ -13,20 +13,19 @@ description: Show a neutral acknowledgement after requesting a password reset li
 />
 
 ```ts
-import { BrowserHost } from "@effect/ui/html"
-import { Effect, Fiber, Layer } from "effect"
+import { Html } from "@effect/ui/html"
+import { Schema } from "effect"
 import { ResetLinkSent } from "@/components/auth/reset-link-sent"
 
-function mountResetLinkSent(
-  root: HTMLElement,
-  onIntent: (intent: "ReturnRequested" | "SignInRequested") => void
-) {
-  const app = BrowserHost.mount(ResetLinkSent, {}, root, {
-    onEmit: ({ _tag }) => onIntent(_tag)
-  })
-  const fiber = Effect.runFork(Layer.launch(app))
-  return () => Effect.runFork(Fiber.interrupt(fiber))
-}
+export const ResetLinkSentSection = Html.component({
+  name: "ResetLinkSentSection",
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ({ model }) => model,
+  view: (h) => ResetLinkSent(h, { onEmit: { ReturnRequested: () => undefined, SignInRequested: () => undefined } })
+})
 ```
 
 ## Installation

@@ -13,29 +13,22 @@ description: Verify the current signed-in account's email without starting a new
 />
 
 ```ts
-import {
-  sendVerificationOtpLayer,
-  verifyEmailOtpLayer
-} from "@better-auth-ui/effect-ui"
-import { BrowserHost } from "@effect/ui/html"
-import { createAuthClient } from "better-auth/client"
-import { emailOTPClient } from "better-auth/client/plugins"
-import { Effect, Fiber, Layer } from "effect"
+import { Html } from "@effect/ui/html"
+import { Schema } from "effect"
 import { VerifyEmailOtp } from "@/components/auth/verify-email-otp"
 
-export function mountVerification(root: HTMLElement, onVerified: () => void) {
-  const client = createAuthClient({ plugins: [emailOTPClient()] })
-  const commands = Layer.merge(
-    sendVerificationOtpLayer(client),
-    verifyEmailOtpLayer(client)
-  )
-  const app = BrowserHost.mount(VerifyEmailOtp, {}, root, {
-    onEmit: onVerified
-  }).pipe(Layer.provide(commands))
-  const fiber = Effect.runFork(Layer.launch(app))
-  return () => Effect.runFork(Fiber.interrupt(fiber))
-}
+export const VerifyEmailPage = Html.component({
+  name: "VerifyEmailPage",
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ({ model }) => model,
+  view: (h) => VerifyEmailOtp(h, { onEmit: { Verified: () => undefined } })
+})
 ```
+
+For apps with the email OTP plugin, provide `sendVerificationOtpLayer` and `verifyEmailOtpLayer` in the app Layer.
 
 ## Installation
 

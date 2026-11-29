@@ -13,28 +13,22 @@ description: Register with name, email, username, and password, then confirm the
 />
 
 ```ts
-import { signUpEmailLayer } from "@better-auth-ui/effect-ui"
-import { BrowserHost } from "@effect/ui/html"
-import { createAuthClient } from "better-auth/client"
-import { usernameClient } from "better-auth/client/plugins"
-import { Effect, Fiber, Layer } from "effect"
+import { Html } from "@effect/ui/html"
+import { Schema } from "effect"
 import { SignUp } from "@/components/auth/sign-up"
 
-const registration = signUpEmailLayer(
-  createAuthClient({ plugins: [usernameClient()] })
-)
-
-function mountSignUp(root: HTMLElement, onAccepted: () => void) {
-  const app = BrowserHost.mount(SignUp, { signInHref: "/auth/sign-in" }, root, {
-    onEmit: ({ _tag }) => {
-      if (_tag === "Accepted") onAccepted()
-    }
-  }).pipe(Layer.provide(registration))
-
-  const fiber = Effect.runFork(Layer.launch(app))
-  return () => Effect.runFork(Fiber.interrupt(fiber))
-}
+export const SignUpSection = Html.component({
+  name: "SignUpSection",
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ({ model }) => model,
+  view: (h) => SignUp(h, { props: { signInHref: "/auth/sign-in" }, onEmit: { Accepted: () => undefined } })
+})
 ```
+
+Provide `signUpEmailLayer` with your Better Auth client and its username plugin in the app Layer.
 
 ## Installation
 

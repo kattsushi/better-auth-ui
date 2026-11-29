@@ -1,0 +1,49 @@
+---
+title: VerifyEmail
+description: Request an email verification link for the current signed-in account and show its independently checked status.
+---
+
+## Usage
+
+<ZaidanStory
+  storyId="effect-ui-kit-verify-email-link--ready"
+  basePath="/storybook/effect-ui-kit"
+  title="Verify Email Link ready"
+  height={290}
+/>
+
+```ts
+import { Html } from "@effect/ui/html"
+import { Schema } from "effect"
+import { VerifyEmailLink } from "@/components/auth/verify-email-link"
+
+export const VerifyEmailPage = Html.component({
+  name: "VerifyEmailPage",
+  props: Schema.Struct({ status: Schema.Literals(["unverified", "verified", "unavailable"]) }),
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ({ model }) => model,
+  view: (h) => VerifyEmailLink(h, { props: { status: h.props.status } })
+})
+```
+
+The host resolves the verification status and provides `sendVerificationEmailLayer`. Use the [one-time code variant](./verify-email-otp) only when your app uses email OTP.
+
+## Installation
+
+Supply the private `@better-auth-ui/effect-ui` SDK in your app before installing the component.
+
+```npm
+npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/verify-email-link.json
+```
+
+## Props
+
+<TypeTable type={{
+  status: {
+    type: '"unverified" | "verified" | "unavailable"',
+    description: "Required status from a fresh, authenticated read for the current account. Use unavailable if the read did not establish a status."
+  }
+}} />

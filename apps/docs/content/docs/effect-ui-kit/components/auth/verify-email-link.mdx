@@ -13,23 +13,23 @@ description: Request an email verification link for the current signed-in accoun
 />
 
 ```ts
-import { sendVerificationEmailLayer } from "@better-auth-ui/effect-ui"
-import { BrowserHost } from "@effect/ui/html"
-import { createAuthClient } from "better-auth/client"
-import { Effect, Fiber, Layer } from "effect"
+import { Html } from "@effect/ui/html"
+import { Schema } from "effect"
 import { VerifyEmailLink } from "@/components/auth/verify-email-link"
 
-function mountVerification(
-  root: HTMLElement,
-  status: "unverified" | "verified" | "unavailable"
-) {
-  const app = BrowserHost.mount(VerifyEmailLink, { status }, root).pipe(
-    Layer.provide(sendVerificationEmailLayer(createAuthClient()))
-  )
-  const fiber = Effect.runFork(Layer.launch(app))
-  return () => Effect.runFork(Fiber.interrupt(fiber))
-}
+export const VerifyEmailPage = Html.component({
+  name: "VerifyEmailPage",
+  props: Schema.Struct({ status: Schema.Literals(["unverified", "verified", "unavailable"]) }),
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ({ model }) => model,
+  view: (h) => VerifyEmailLink(h, { props: { status: h.props.status } })
+})
 ```
+
+The host resolves the verification status and provides `sendVerificationEmailLayer`. See [VerifyEmail](./verify-email) for the shared component reference.
 
 ## Installation
 
