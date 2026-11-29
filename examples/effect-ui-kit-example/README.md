@@ -164,6 +164,22 @@ bun nx run effect-ui-kit-example:build
 bun nx run effect-ui-kit-example:test:browser -- tests/password-recovery.fixture.browser.test.ts tests/password-recovery-otp.browser.test.ts
 ```
 
+### Private password recovery link request fixture
+
+For synthetic tests only, start a direct loopback SQLite `startExample`
+instance with an explicit `capturePasswordRecoveryLink` callback and no
+`publicOrigin`. This enables only `POST /api/auth/request-password-reset`.
+The request must be signed out and same-origin, with JSON `email` and
+`redirectTo` fields and the fixed `redirectTo` value `/auth/reset-password`.
+Eligible, missing, and passwordless addresses receive the same acknowledgement.
+Only eligible requests invoke the private, in-process capture callback; keep
+its URL out of logs, traces, and test artifacts. Acknowledgement does not
+confirm delivery, and the fixture sends no mail.
+
+The provider callback, reset page, and completion POST stay unmounted. Default
+startup, Vite, and Neon do not expose the request route. This opt-in is separate
+from OTP recovery and email ownership verification.
+
 ### Install the standalone recovery view
 
 Generate the local registry from this directory as above, then add the view to

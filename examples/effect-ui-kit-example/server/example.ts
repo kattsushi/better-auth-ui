@@ -31,6 +31,14 @@ import {
   verifyEmailPath
 } from "./fixture-email-verification.ts"
 import {
+  handleFixturePasswordRecoveryLinkRequest as handleRecoveryLinkRequest,
+  linkRecoveryRequestPath
+} from "./fixture-password-recovery-link-request.ts"
+import {
+  type CapturePasswordRecoveryLink,
+  fixturePasswordRecoveryLink
+} from "./fixture-password-recovery-link.ts"
+import {
   type CapturePasswordRecoveryOtp,
   fixturePasswordlessRecoveryEmail,
   fixtureRecoveryApiError,
@@ -62,7 +70,8 @@ async function setupAuth(
   origin: string,
   captureVerificationOtp?: CaptureVerificationOtp,
   link?: ReturnType<typeof fixtureEmailLink>,
-  capturePasswordRecoveryOtp?: CapturePasswordRecoveryOtp
+  capturePasswordRecoveryOtp?: CapturePasswordRecoveryOtp,
+  capturePasswordRecoveryLink?: CapturePasswordRecoveryLink
 ) {
   const secret =
     database === "fixture"
@@ -76,8 +85,19 @@ async function setupAuth(
     database === "fixture" ? new DatabaseSync(":memory:") : undefined
   try {
     const recoveryEligible =
-      sqlite && capturePasswordRecoveryOtp
+      sqlite && (capturePasswordRecoveryOtp || capturePasswordRecoveryLink)
         ? prepareRecoveryEligibility(sqlite)
+        : undefined
+    const otpRecoveryEnabled = Boolean(
+      recoveryEligible && capturePasswordRecoveryOtp
+    )
+    const recoveryLink =
+      recoveryEligible && capturePasswordRecoveryLink
+        ? fixturePasswordRecoveryLink(
+            origin,
+            capturePasswordRecoveryLink,
+            recoveryEligible
+          )
         : undefined
     const options = {
       baseURL: origin,
@@ -86,15 +106,16 @@ async function setupAuth(
       emailAndPassword: {
         enabled: true,
         disableSignUp: !sqlite,
-        ...(capturePasswordRecoveryOtp
-          ? { revokeSessionsOnPasswordReset: true }
+        ...(otpRecoveryEnabled ? { revokeSessionsOnPasswordReset: true } : {}),
+        ...(recoveryLink
+          ? { sendResetPassword: recoveryLink.sendResetPassword }
           : {})
       },
-      ...(capturePasswordRecoveryOtp
-        ? {
-            session: { cookieCache: { enabled: false } },
-            onAPIError: fixtureRecoveryApiError
-          }
+      ...(otpRecoveryEnabled
+        ? { session: { cookieCache: { enabled: false } } }
+        : {}),
+      ...(otpRecoveryEnabled || recoveryLink
+        ? { onAPIError: fixtureRecoveryApiError }
         : {}),
       ...(sqlite
         ? {
@@ -105,9 +126,10 @@ async function setupAuth(
                 capturePasswordRecoveryOtp
               ),
               ...(link ? [link.plugin] : []),
-              ...(recoveryEligible
+              ...(otpRecoveryEnabled && recoveryEligible
                 ? [fixtureRecoveryEligibility(recoveryEligible)]
-                : [])
+                : []),
+              ...(recoveryLink ? [recoveryLink.plugin] : [])
             ],
             ...(link ? { emailVerification: link.emailVerification } : {}),
             hooks: {
@@ -161,7 +183,12 @@ async function setupAuth(
         { method: "fixture-recovery" }
       )
     }
-    return { auth, recoveryEligible, close: () => sqlite?.close() }
+    return {
+      auth,
+      otpRecoveryEnabled,
+      recoveryLink,
+      close: () => sqlite?.close()
+    }
   } catch (cause) {
     sqlite?.close()
     throw cause
@@ -239,6 +266,8 @@ export async function startExample(options: {
   captureVerificationLink?: CaptureVerificationLink
   /** Opt-in, in-process delivery for direct disposable recovery tests only. */
   capturePasswordRecoveryOtp?: CapturePasswordRecoveryOtp
+  /** Opt-in, in-process link capture for direct disposable request-only tests. */
+  capturePasswordRecoveryLink?: CapturePasswordRecoveryLink
 }) {
   let handle: (
     request: Request,
@@ -270,13 +299,16 @@ export async function startExample(options: {
       ? fixtureEmailLink(origin, options.captureVerificationLink)
       : undefined
   try {
-    const { auth, close, recoveryEligible } = await setupAuth(
+    const { auth, close, otpRecoveryEnabled, recoveryLink } = await setupAuth(
       options.database,
       options.publicOrigin ?? origin,
       options.captureVerificationOtp,
       link,
       fixtureMode && options.publicOrigin === undefined
         ? options.capturePasswordRecoveryOtp
+        : undefined,
+      fixtureMode && options.publicOrigin === undefined
+        ? options.capturePasswordRecoveryLink
         : undefined
     )
     const verificationPage = async (request: Request) => {
@@ -378,7 +410,18 @@ export async function startExample(options: {
     handle = (request, requestTarget) => {
       const url = new URL(request.url)
       const path = url.pathname
-      if (recoveryEligible && isRecoveryPath(path)) {
+      if (
+        recoveryLink &&
+        request.method === "POST" &&
+        path === linkRecoveryRequestPath
+      ) {
+        return handleRecoveryLinkRequest(request, requestTarget, {
+          origin,
+          authCookiePrefix,
+          dispatch: (input) => recoveryLink.dispatch(() => auth.handler(input))
+        })
+      }
+      if (otpRecoveryEnabled && isRecoveryPath(path)) {
         return handleFixtureRecovery(request, url, {
           origin,
           authCookiePrefix,
@@ -390,11 +433,11 @@ export async function startExample(options: {
       }
       if (
         path === passwordRecoveryOtpPath ||
-        (recoveryEligible && path === signInPath && request.method === "GET")
+        (otpRecoveryEnabled && path === signInPath && request.method === "GET")
       ) {
         const originHeader = request.headers.get("Origin")
         const admit =
-          Boolean(recoveryEligible) &&
+          otpRecoveryEnabled &&
           request.method === "GET" &&
           url.origin === origin &&
           isCleanPage(url, path) &&

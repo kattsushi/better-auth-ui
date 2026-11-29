@@ -94,6 +94,10 @@ function parseRecoveryBody(data: unknown, complete: boolean) {
 
 const recoveryDispatch = new AsyncLocalStorage<true>()
 
+export function dispatchFixtureRecovery(run: () => Promise<Response>) {
+  return recoveryDispatch.run(true, run)
+}
+
 export const fixtureRecoveryApiError = {
   onError(error: unknown) {
     // Better Call would print a non-API exception even with the provider logger off.
@@ -232,7 +236,7 @@ export async function handleFixtureRecovery(
       signal: request.signal,
       body: JSON.stringify(input)
     })
-    const reply = await recoveryDispatch.run(true, () =>
+    const reply = await dispatchFixtureRecovery(() =>
       options.dispatch(outgoing)
     )
     if (reply.status === 429) return failure(429)

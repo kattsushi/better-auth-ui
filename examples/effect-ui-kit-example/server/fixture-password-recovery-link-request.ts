@@ -1,10 +1,11 @@
 import {
   isSignedOutRecoveryRequest,
   readRecoveryBody
-} from "./fixture-password-recovery"
+} from "./fixture-password-recovery.ts"
 
-const requestPath = "/api/auth/request-password-reset"
-const resetPath = "/auth/reset-password"
+export const linkRecoveryProviderPath = "/request-password-reset"
+export const linkRecoveryRequestPath = `/api/auth${linkRecoveryProviderPath}`
+export const linkRecoveryResetPath = "/auth/reset-password"
 const privateHeaders = {
   "Cache-Control": "no-store",
   "Referrer-Policy": "no-referrer"
@@ -32,7 +33,7 @@ function parseEmail(text: string) {
     !("email" in data) ||
     typeof data.email !== "string" ||
     !("redirectTo" in data) ||
-    data.redirectTo !== resetPath
+    data.redirectTo !== linkRecoveryResetPath
   )
     return undefined
 
@@ -56,17 +57,17 @@ function isConfirmed(data: unknown) {
   )
 }
 
-/** Unmounted fixture boundary. The original target must precede URL normalization. */
+/** The original adapter target must precede URL normalization. */
 export async function handleFixturePasswordRecoveryLinkRequest(
   request: Request,
-  requestTarget: string,
+  requestTarget: string | undefined,
   { origin, authCookiePrefix, dispatch }: LinkRequestOptions
 ) {
   const url = new URL(request.url)
   if (
     request.method !== "POST" ||
-    requestTarget !== requestPath ||
-    url.href !== `${url.origin}${requestPath}`
+    requestTarget !== linkRecoveryRequestPath ||
+    url.href !== `${url.origin}${linkRecoveryRequestPath}`
   )
     return failure(404)
 
@@ -98,10 +99,10 @@ export async function handleFixturePasswordRecoveryLinkRequest(
   if (!email) return failure(400)
 
   try {
-    const outgoing = new Request(`${origin}${requestPath}`, {
+    const outgoing = new Request(`${origin}${linkRecoveryRequestPath}`, {
       method: "POST",
       headers: { Origin: origin, "Content-Type": "application/json" },
-      body: JSON.stringify({ email, redirectTo: resetPath }),
+      body: JSON.stringify({ email, redirectTo: linkRecoveryResetPath }),
       redirect: "error",
       signal: request.signal
     })
