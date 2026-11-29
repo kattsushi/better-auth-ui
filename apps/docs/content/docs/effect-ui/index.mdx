@@ -16,6 +16,8 @@ const credentials = signInEmailLayer(createAuthClient())
 
 Provide `credentials` to the component Layer before mounting it. The Command returns acceptance or a typed rejection, not a user, token, cookie, or server error body. Verify authorization on the server using the incoming request's session; a successful client event is not authorization.
 
+For shared locale and UI plugin settings, provide the [Auth Layer](/docs/effect-ui/reference/auth-layer) alongside the Command layers. The Auth Layer does not install any Commands.
+
 ## Supported flow
 
 The SDK preview covers [email and password sign-in](/docs/effect-ui/commands/auth/sign-in-email), [email registration with a required username](/docs/effect-ui/commands/auth/sign-up-email), signed-in email ownership (either [request a link](/docs/effect-ui/commands/auth/send-verification-email) or [request a code](/docs/effect-ui/commands/auth/send-verification-otp) and [verify it](/docs/effect-ui/commands/auth/verify-email-otp)), [session status](/docs/effect-ui/commands/auth/session), and [sign-out](/docs/effect-ui/commands/auth/sign-out). The SDK is available in the workspace; a public package is not part of this preview. For editable sign-in UI, see [Effect UI Kit](/docs/effect-ui-kit).

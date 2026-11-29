@@ -21,6 +21,7 @@ export {
   signOutLayer
 } from "./session"
 
+export { AuthSettings, type AuthLayerOptions, authLayer } from "./auth-layer"
 export { SignUpEmail, SignUpOutcome, signUpEmailLayer } from "./sign-up-email"
 
 export {
