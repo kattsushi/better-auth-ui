@@ -1,0 +1,209 @@
+import { tryGetCurrentAuthEndpointContext } from "@better-auth/core/context"
+import type { DBAdapter } from "@better-auth/core/db/adapter"
+import { betterAuth, type BetterAuthPlugin } from "better-auth"
+import { getMigrations } from "better-auth/db/migration"
+import { randomBytes } from "node:crypto"
+import { DatabaseSync } from "node:sqlite"
+import { expect, test } from "vitest"
+import { createFixturePasswordRecoveryLinkWriteGuard } from "../server/fixture-password-recovery-link-write-guard"
+
+const origin = "http://127.0.0.1:3100"
+const previousPassword = "synthetic-previous-password"
+const newPassword = "synthetic-replacement-password"
+
+async function privateOperation<T>(label: string, run: () => Promise<T>) {
+  try {
+    return await run()
+  } catch {
+    // Never let the runner render a provider error, headers or input.
+    throw new Error(`Isolated provider fixture failed: ${label}`)
+  }
+}
+
+function interceptDiagnostics() {
+  // The two fixture cases run serially in this worker. Discard diagnostic
+  // values rather than recording spy arguments or forwarding streams.
+  let count = 0
+  const increment = () => {
+    count++
+  }
+  const methods = [
+    "error",
+    "warn",
+    "log",
+    "info",
+    "debug",
+    "trace",
+    "dir"
+  ] as const
+  const original = methods.map((method) => console[method])
+  const { stdout, stderr } = process
+  const stdoutWrite = Object.getOwnPropertyDescriptor(stdout, "write")
+  const stderrWrite = Object.getOwnPropertyDescriptor(stderr, "write")
+  type WriteCallback = (error?: Error | null) => void
+  const discard: typeof stdout.write = (
+    _chunk: unknown,
+    encodingOrCallback?: BufferEncoding | WriteCallback,
+    callback?: WriteCallback
+  ) => {
+    increment()
+    const done =
+      typeof encodingOrCallback === "function" ? encodingOrCallback : callback
+    if (done) queueMicrotask(done)
+    return true
+  }
+  for (const method of methods) console[method] = increment
+  stdout.write = discard
+  stderr.write = discard
+  return () => {
+    for (const [index, method] of methods.entries()) {
+      const saved = original[index]
+      if (saved) console[method] = saved
+    }
+    if (stdoutWrite) Object.defineProperty(stdout, "write", stdoutWrite)
+    else Reflect.deleteProperty(stdout, "write")
+    if (stderrWrite) Object.defineProperty(stderr, "write", stderrWrite)
+    else Reflect.deleteProperty(stderr, "write")
+    return count
+  }
+}
+
+type WriteWitness = { attempts: number; guarded: boolean; count: number }
+
+function observeCredentialWrites(adapter: DBAdapter, witness: WriteWitness) {
+  return {
+    ...adapter,
+    async updateMany(input: Parameters<DBAdapter["updateMany"]>[0]) {
+      const endpoint = tryGetCurrentAuthEndpointContext()
+      const isConfirmation =
+        endpoint?.path === "/reset-password" && endpoint.method === "POST"
+      if (!isConfirmation || input.model !== "account")
+        return adapter.updateMany(input)
+      witness.attempts++
+      witness.guarded = [null, ""].every((value) =>
+        input.where.some(
+          (clause) =>
+            clause.field === "password" &&
+            clause.operator === "ne" &&
+            clause.value === value &&
+            (clause.connector ?? "AND") === "AND"
+        )
+      )
+      const count = await adapter.updateMany(input)
+      witness.count = count
+      return count
+    }
+  } satisfies DBAdapter
+}
+
+test.each([false, true])(
+  "provider confirmation writes once and preserves emailVerified=%s",
+  async (verified) => {
+    if (
+      [
+        "DEBUG",
+        "DEBUG_FILE",
+        "NODE_DEBUG",
+        "NODE_DEBUG_NATIVE",
+        "PWDEBUG"
+      ].some((name) => process.env[name])
+    ) {
+      throw new Error("Disable debug diagnostics for the private fixture")
+    }
+    const sqlite = new DatabaseSync(":memory:")
+    const issuance: { count: number; token?: string } = { count: 0 }
+    const write: WriteWitness = { attempts: 0, guarded: false, count: 0 }
+    const guard = createFixturePasswordRecoveryLinkWriteGuard(
+      tryGetCurrentAuthEndpointContext
+    )
+    const protection = {
+      id: "fixture-recovery-write-witness",
+      init({ adapter }) {
+        return {
+          context: {
+            adapter: guard.wrapAdapter(observeCredentialWrites(adapter, write))
+          }
+        }
+      }
+    } satisfies BetterAuthPlugin
+    const email = "recovery@example.test"
+    const options = {
+      baseURL: origin,
+      secret: randomBytes(32).toString("hex"),
+      database: sqlite,
+      logger: { disabled: true },
+      telemetry: { enabled: false },
+      plugins: [protection],
+      emailAndPassword: {
+        enabled: true,
+        autoSignIn: false,
+        sendResetPassword: ({ token }: { token: string }) => {
+          issuance.count++
+          issuance.token = token
+          return Promise.resolve()
+        }
+      }
+    }
+    const restoreDiagnostics = interceptDiagnostics()
+    try {
+      await privateOperation("migration", async () => {
+        const { runMigrations } = await getMigrations(options)
+        await runMigrations()
+      })
+      const auth = betterAuth(options)
+      await privateOperation("seed signup", async () => {
+        await auth.api.signUpEmail({
+          body: { email, name: "Recovery fixture", password: previousPassword }
+        })
+      })
+      const seedChanges = sqlite
+        .prepare('UPDATE "user" SET emailVerified = ? WHERE email = ?')
+        .run(verified ? 1 : 0, email).changes
+      expect(Number(seedChanges)).toBe(1)
+      const acknowledged = await privateOperation("request", async () => {
+        const result = await auth.api.requestPasswordReset({ body: { email } })
+        const status: unknown = result.status
+        return status === true
+      })
+      expect(acknowledged).toBe(true)
+      expect(issuance.count).toBe(1)
+      expect(write.attempts).toBe(0)
+      const { token } = issuance
+      delete issuance.token
+      if (typeof token !== "string")
+        throw new TypeError("Missing private issuance")
+
+      const confirmed = await privateOperation("confirmation", () =>
+        guard.runScoped(async () => {
+          const result = await auth.api.resetPassword({
+            body: { token, newPassword }
+          })
+          const status: unknown = result.status
+          return status === true
+        })
+      )
+      expect(confirmed).toBe(true)
+      expect(write).toEqual({ attempts: 1, guarded: true, count: 1 })
+      const unchangedEmailState = await privateOperation(
+        "explicit sign in",
+        async () => {
+          const result = await auth.api.signInEmail({
+            body: { email, password: newPassword }
+          })
+          return (
+            result.user.email === email &&
+            result.user.emailVerified === verified
+          )
+        }
+      )
+      expect(unchangedEmailState).toBe(true)
+    } finally {
+      delete issuance.token
+      try {
+        sqlite.close()
+      } finally {
+        expect.soft(restoreDiagnostics()).toBe(0)
+      }
+    }
+  }
+)
