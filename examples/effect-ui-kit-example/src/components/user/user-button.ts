@@ -1,6 +1,6 @@
 import { UiSchema } from "@effect/ui"
-import { Html } from "@effect/ui/html"
-import { Menu } from "@effect/ui-kit"
+import { Html, HtmlCommand } from "@effect/ui/html"
+import { makeTabs, Menu } from "@effect/ui-kit"
 import { Schema } from "effect"
 import { renderUserAvatar, UserIdentity } from "./user-avatar"
 import { renderUserView, UserView } from "./user-view"
@@ -14,7 +14,23 @@ const UserButtonLink = Schema.Struct({
   )
 })
 
+const ThemeValue = Schema.Literals(["system", "light", "dark"])
+export type UserTheme = typeof ThemeValue.Type
+
+const ThemeTabs = makeTabs({ value: ThemeValue })
+const themeRefs = {
+  system: Html.ref("SystemThemeTab", "button"),
+  light: Html.ref("LightThemeTab", "button"),
+  dark: Html.ref("DarkThemeTab", "button")
+} as const
+const themeOptions = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" }
+] as const
+
 const UserButtonPropsSchema = Schema.Struct({
+  theme: Schema.optional(ThemeValue),
   user: Schema.optional(UserIdentity),
   isPending: Schema.optional(Schema.Boolean),
   className: Schema.optional(Schema.String),
@@ -32,10 +48,30 @@ const UserButtonPropsSchema = Schema.Struct({
 
 export type UserButtonProps = typeof UserButtonPropsSchema.Type
 
-const Message = UiSchema.TaggedEnum({ Opened: {}, Closed: {} })
+export const UserButtonEvent = UiSchema.TaggedEnum({
+  ThemeChanged: { theme: ThemeValue }
+})
+
+const Message = UiSchema.TaggedEnum({
+  Opened: {},
+  Closed: {},
+  ChangedTheme: { theme: ThemeValue },
+  FocusedTheme: { theme: ThemeValue },
+  SettledThemeFocus: {}
+})
 
 const icons = {
   chevrons: ["m7 10 5-5 5 5", "m7 14 5 5 5-5"],
+  palette: [
+    "M12 3a9 9 0 1 0 0 18h1.5a1.5 1.5 0 0 0 0-3 1.5 1.5 0 0 1 0-3H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z",
+    "M7.5 12h.01M9 7.5h.01M14 7h.01M17.5 10h.01"
+  ],
+  system: ["M4 4h16a1 1 0 0 1 1 1v11H3V5a1 1 0 0 1 1-1z", "M12 16v4m-4 0h8"],
+  light: [
+    "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z",
+    "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+  ],
+  dark: ["M20.95 13.35A9 9 0 0 1 10.65 3.05 9 9 0 1 0 20.95 13.35z"],
   settings: [
     "M12.22 2h-.44a2 2 0 0 0-2 2v.18c0 .72-.38 1.38-1 1.74l-.42.24a2 2 0 0 1-2 0l-.16-.09a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.16.09a2 2 0 0 1 1 1.74v.48a2 2 0 0 1-1 1.74l-.16.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.16-.09a2 2 0 0 1 2 0l.42.24c.62.36 1 1.02 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18c0-.72.38-1.38 1-1.74l.42-.24a2 2 0 0 1 2 0l.16.09a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.16-.09a2 2 0 0 1-1-1.74v-.48a2 2 0 0 1 1-1.74l.16-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.16.09a2 2 0 0 1-2 0l-.42-.24a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2z",
     "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"
@@ -108,6 +144,7 @@ function actions(props: UserButtonProps) {
         href: props.settingsHref,
         glyph: "settings"
       })
+    if (props.theme) menu.push({ value: "theme", label: "Theme", href: "" })
     if (props.signOutHref)
       menu.push({
         value: "sign-out",
@@ -130,6 +167,7 @@ function actions(props: UserButtonProps) {
         href: props.signUpHref,
         glyph: "signUp"
       })
+    if (props.theme) menu.push({ value: "theme", label: "Theme", href: "" })
   }
   return menu
 }
@@ -138,12 +176,23 @@ export const UserButton = Html.component({
   name: "UserButton",
   model: Schema.Boolean,
   message: Message,
+  events: UserButtonEvent,
   props: UserButtonPropsSchema
 }).make({
   init: () => false,
-  update: { Opened: () => true, Closed: () => false },
+  update: {
+    Opened: () => true,
+    Closed: () => false,
+    ChangedTheme: ($, { theme }) =>
+      $.emit(UserButtonEvent.ThemeChanged({ theme })),
+    FocusedTheme: ($, { theme }) =>
+      $.run(
+        HtmlCommand.focus(themeRefs[theme], () => Message.SettledThemeFocus())
+      ),
+    SettledThemeFocus: ($) => $.model
+  },
   view: (h, open) => {
-    const { align, side, sideOffset, user, size, className, isPending } =
+    const { align, side, sideOffset, user, size, className, isPending, theme } =
       h.props
     const pending = !!isPending && !user
     const items = pending ? [] : actions(h.props)
@@ -163,7 +212,10 @@ export const UserButton = Html.component({
         RequestedOpen: () => Message.Opened(),
         RequestedClose: () => Message.Closed(),
         Picked: () => undefined,
-        Highlighted: () => undefined,
+        Highlighted: ({ value, reason }) =>
+          value === "theme" && reason === "keyboard" && theme
+            ? Message.FocusedTheme({ theme })
+            : undefined,
         RequestedQuery: () => undefined,
         Settled: () => undefined
       },
@@ -216,17 +268,69 @@ export const UserButton = Html.component({
                   ...items.flatMap(({ value, href, label, glyph }) => [
                     value === "sign-out" &&
                       menu.separator(h.div).class("-mx-1 my-1 h-px bg-border"),
-                    menu
-                      .linkItem({
-                        element: h.a.attr("href", href),
-                        value,
-                        closeOnClick: true
-                      })
-                      .class(menuItemClass)
-                      .children(
-                        glyph && icon(h, glyph, "text-muted-foreground"),
-                        label
-                      )
+                    value === "theme" && theme
+                      ? menu
+                          .item({ element: h.div, value, closeOnClick: false })
+                          .class(menuItemClass)
+                          .children(
+                            icon(h, "palette", "text-muted-foreground"),
+                            h.span.children(label),
+                            ThemeTabs(h, {
+                              props: {
+                                value: theme,
+                                tabs: themeOptions,
+                                activateOnFocus: true
+                              },
+                              onEmit: {
+                                Selected: ({ value: selected }) =>
+                                  Message.ChangedTheme({ theme: selected })
+                              },
+                              view: (tabs) =>
+                                tabs
+                                  .root(h.div)
+                                  .class("ml-auto")
+                                  .children(
+                                    tabs
+                                      .list(h.div.attr("aria-label", "Theme"))
+                                      .class(
+                                        "inline-flex h-6 items-center gap-0.5 rounded-md bg-muted p-0.5 text-muted-foreground"
+                                      )
+                                      .children(
+                                        ...themeOptions.map(
+                                          ({
+                                            value: choice,
+                                            label: description
+                                          }) =>
+                                            tabs
+                                              .tab({
+                                                element: h.button
+                                                  .ref(themeRefs[choice])
+                                                  .attrs({
+                                                    type: "button",
+                                                    "aria-label": description
+                                                  }),
+                                                value: choice
+                                              })
+                                              .class(
+                                                "inline-flex size-5 cursor-pointer items-center justify-center rounded-sm outline-none aria-selected:bg-background aria-selected:text-foreground focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3"
+                                              )
+                                              .children(icon(h, choice, ""))
+                                        )
+                                      )
+                                  )
+                            })
+                          )
+                      : menu
+                          .linkItem({
+                            element: h.a.attr("href", href),
+                            value,
+                            closeOnClick: true
+                          })
+                          .class(menuItemClass)
+                          .children(
+                            glyph && icon(h, glyph, "text-muted-foreground"),
+                            label
+                          )
                   ])
                 )
             )

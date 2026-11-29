@@ -80,7 +80,9 @@ it.each([8, 128])(
           expect(await password.isDisabled()).toBe(true)
           expect.soft(await password.getAttribute("type")).toBe("password")
           expect((await password.inputValue()) === value).toBe(true)
-          const footer = page.getByText("Sign In", { exact: true })
+          const footer = page
+            .locator("#app")
+            .getByText("Sign In", { exact: true })
           expect(await footer.isVisible()).toBe(true)
           const footerState = await footer.evaluate((label: HTMLElement) => ({
             destination:

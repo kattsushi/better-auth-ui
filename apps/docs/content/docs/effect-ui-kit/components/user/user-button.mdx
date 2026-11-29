@@ -24,7 +24,10 @@ export const UserButtonSection = Html.component({
 }).make({
   init: () => null,
   update: ({ model }) => model,
-  view: (h) => UserButton(h, { props: { signInHref: "/auth/sign-in", signUpHref: "/auth/sign-up" } })
+  view: (h) => UserButton(h, {
+    props: { signInHref: "/auth/sign-in", signUpHref: "/auth/sign-up" },
+    onEmit: { ThemeChanged: () => undefined }
+  })
 })
 ```
 
@@ -51,5 +54,15 @@ npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/user-button.jso
   align: { type: '"start" | "center" | "end"', description: "Popup alignment. Defaults to end." },
   side: { type: '"top" | "right" | "bottom" | "left"', description: "Preferred popup side. Defaults to bottom." },
   sideOffset: { type: "number", description: "Distance from the trigger in pixels. Defaults to 4." },
-  className: { type: "string", description: "Additional trigger classes." }
+  className: { type: "string", description: "Additional trigger classes." },
+  theme: { type: '"system" | "light" | "dark"', description: "Optional current theme. When provided, the menu shows a Theme row with System, Light, and Dark controls." }
+}} />
+
+## Events
+
+<TypeTable type={{
+  ThemeChanged: {
+    type: '{ _tag: "ThemeChanged"; theme: "system" | "light" | "dark" }',
+    description: "Asks the host to apply the theme and pass it back as the theme prop. The component does not change document styles or persist the choice."
+  }
 }} />

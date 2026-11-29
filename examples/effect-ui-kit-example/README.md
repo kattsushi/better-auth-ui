@@ -1,6 +1,8 @@
 # Effect UI Kit Example
 
-Run `bun nx run effect-ui-kit-example:dev` and open [Sign In](http://127.0.0.1:3100/auth/sign-in). The default Node 26 runtime starts a fresh in-memory SQLite database and seeds the synthetic account from `server/example.ts`. Restarting drops it. No Neon or provider is contacted.
+Run `bun nx run effect-ui-kit-example:dev` and open the [example home](http://127.0.0.1:3100/). The account menus in the header and center offer Sign In, Sign Up in fixture mode, and System, Light, and Dark theme controls. The two controls share the same local preference. The home does not redirect signed-out visitors; [Sign In](http://127.0.0.1:3100/auth/sign-in) remains directly available.
+
+The default Node 26 runtime starts a fresh in-memory SQLite database and seeds the synthetic account from `server/example.ts`. Restarting drops it. No Neon or provider is contacted.
 
 ## Fixture registration
 

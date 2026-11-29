@@ -27,8 +27,8 @@ import { SignUp } from "./components/auth/sign-up"
 import { VerifyEmailLink } from "./components/auth/verify-email-link"
 import { VerifyEmailOtp } from "./components/auth/verify-email-otp"
 import { UserIdentity } from "./components/user/user-avatar"
-import { UserButton } from "./components/user/user-button"
 import { UserView } from "./components/user/user-view"
+import { mountUserMenus } from "./example-user-menu"
 import {
   hasPasswordRecoveryOtpMarker,
   isCleanPage,
@@ -44,55 +44,53 @@ import "./components/auth/sign-in.css"
 const signInPath = "/auth/sign-in"
 const accountPath = "/settings/account"
 
-function mountAccount(root: HTMLElement) {
+function readAccountProfile(root: HTMLElement) {
   const profile = root.dataset["accountProfile"]
-  const view = root.querySelector<HTMLElement>("#account-user")
-  const menu = document.querySelector<HTMLElement>("#account-menu")
-  if (!profile || !view || !menu) return
+  if (!profile) return undefined
   delete root.dataset["accountProfile"]
-  let input: unknown
   try {
-    input = JSON.parse(decodeURIComponent(profile))
-  } catch {
-    return
-  }
-  const user = Schema.decodeUnknownOption(UserIdentity)(input)
-  if (Option.isNone(user)) return
-  Effect.runFork(
-    Layer.launch(
-      Layer.merge(
-        BrowserHost.mount(UserView, { user: user.value }, view),
-        BrowserHost.mount(
-          UserButton,
-          {
-            user: user.value,
-            settingsHref: accountPath,
-            signOutHref: "/auth/sign-out",
-            size: "icon"
-          },
-          menu
-        )
-      )
+    const input: unknown = JSON.parse(decodeURIComponent(profile))
+    return Option.getOrUndefined(
+      Schema.decodeUnknownOption(UserIdentity)(input)
     )
-  )
+  } catch {
+    return undefined
+  }
 }
 
 function start() {
   const root = document.querySelector<HTMLElement>("#app")
   if (!root) throw new Error("Missing application root")
-  const dark = window.matchMedia("(prefers-color-scheme: dark)")
-  const syncTheme = () => {
-    document.documentElement.dataset["mode"] = dark.matches ? "dark" : "light"
-  }
-  syncTheme()
-  dark.addEventListener("change", syncTheme)
-  const client = createAuthClient()
   const url = new URL(window.location.href)
-  if (url.pathname === accountPath && root.dataset["accountProfile"]) {
+  const { name, content } = fixtureContinuationMeta
+  const fixtureEnabled = Boolean(
+    document.head.querySelector(`meta[name="${name}"][content="${content}"]`)
+  )
+  const user =
+    url.pathname === "/" || url.pathname === accountPath
+      ? readAccountProfile(root)
+      : undefined
+  const home = url.pathname === "/"
+  if (home) root.className = "flex grow items-center justify-center px-4"
+  mountUserMenus({
+    user,
+    header: document.querySelector<HTMLElement>("#account-menu"),
+    center: home ? root : null,
+    fixtureEnabled
+  })
+  if (home) return
+  if (url.pathname === accountPath) {
     document.title = "Account · Effect UI Kit Example"
-    mountAccount(root)
+    const profile = root.querySelector<HTMLElement>("#account-user")
+    if (user && profile)
+      Effect.runFork(
+        Layer.launch(
+          BrowserHost.mount(UserView, { user }, profile, { head: false })
+        )
+      )
     return
   }
+  const client = createAuthClient()
   const recoveryEnabled = hasPasswordRecoveryOtpMarker(document.head)
   if (url.pathname === passwordRecoveryOtpPath) {
     if (!recoveryEnabled || !isCleanPage(url, passwordRecoveryOtpPath)) return
@@ -164,10 +162,6 @@ function start() {
     root.replaceChildren(button)
     return
   }
-  const { name, content } = fixtureContinuationMeta
-  const fixtureEnabled = Boolean(
-    document.head.querySelector(`meta[name="${name}"][content="${content}"]`)
-  )
   if (url.pathname === "/auth/verify-email") {
     if (!fixtureEnabled) return
     document.title = "Verify Email · Effect UI Kit Example"

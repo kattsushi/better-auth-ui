@@ -2,7 +2,10 @@ import { BrowserHost } from "@effect/ui/html"
 import type { Meta, StoryObj } from "@storybook/html-vite"
 import { Effect, Fiber, Layer } from "effect"
 import { UserAvatar as Avatar } from "./components/user/user-avatar"
-import { UserButton as Button } from "./components/user/user-button"
+import {
+  UserButton as Button,
+  type UserTheme
+} from "./components/user/user-button"
 import { UserView as View } from "./components/user/user-view"
 import "./styles.css"
 
@@ -89,14 +92,38 @@ export const Pending: StoryObj = {
 export const SignedOut: StoryObj = {
   render: () =>
     preview((host) =>
-      BrowserHost.mount(
-        Button,
-        {
-          size: "icon",
-          signInHref: "#sign-in",
-          signUpHref: "#sign-up"
-        },
-        host
+      Layer.effectDiscard(
+        Effect.gen(function* () {
+          const root = document.documentElement
+          const previous = root.dataset["mode"]
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              if (previous === undefined) delete root.dataset["mode"]
+              else root.dataset["mode"] = previous
+            })
+          )
+          const props = (theme: UserTheme) => ({
+            signInHref: "#sign-in",
+            signUpHref: "#sign-up",
+            theme
+          })
+          const update = (theme: UserTheme): void => {
+            root.dataset["mode"] =
+              theme === "system" ? (previous ?? "light") : theme
+            button.setProps(props(theme))
+          }
+          const button = yield* BrowserHost.mountEffect(
+            Button,
+            props("system"),
+            host,
+            {
+              head: false,
+              onEmit: ({ theme }) => {
+                update(theme)
+              }
+            }
+          )
+        })
       )
     )
 }

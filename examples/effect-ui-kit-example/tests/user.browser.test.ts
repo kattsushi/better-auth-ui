@@ -63,6 +63,28 @@ it("shows the signed-in user on Account and opens the existing actions without c
       expect(
         await profile.getByText(fixture.name, { exact: true }).isVisible()
       ).toBe(true)
+
+      const home = await page.goto(example.origin)
+      expect(home?.status()).toBe(200)
+      expect(home?.headers()["cache-control"]).toBe("no-store")
+      expect(home?.headers()["set-cookie"]).toBeUndefined()
+      const homeMenu = page
+        .getByRole("main")
+        .getByRole("button", { name: "Account", exact: true })
+      await homeMenu.click()
+      await page
+        .getByRole("menuitem", { name: "Settings", exact: true })
+        .waitFor()
+      expect(
+        await page
+          .getByRole("menuitem", { name: "Sign Out", exact: true })
+          .count()
+      ).toBe(1)
+      expect(
+        await page
+          .getByRole("menuitem", { name: "Sign In", exact: true })
+          .count()
+      ).toBe(0)
       expect(writes).toEqual([])
     } finally {
       await browser.close()

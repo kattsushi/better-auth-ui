@@ -213,12 +213,19 @@ const privateRecoveryPageHeaders = {
   "Referrer-Policy": "no-referrer"
 }
 
+function encodeProfile({ name, email }: { name: string; email: string }) {
+  // Only display fields cross into the local example; never serialize the session.
+  return encodeURIComponent(JSON.stringify({ name, email }))
+}
+
 async function assets(
   path: string,
   fixtureMode: boolean,
-  recoveryAdmitted?: boolean
+  recoveryAdmitted?: boolean,
+  profile?: { name: string; email: string }
 ) {
   if (
+    path === "/" ||
     path === signInPath ||
     (path === passwordRecoveryOtpPath && recoveryAdmitted) ||
     (fixtureMode &&
@@ -240,9 +247,16 @@ async function assets(
         `<meta name="${name}" content="${content}"></head>`
       )
     }
+    if (path === "/" && profile) {
+      html = html.replace(
+        '<main id="app"',
+        () => `<main id="app" data-account-profile="${encodeProfile(profile)}"`
+      )
+    }
     return new Response(html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
+        ...(path === "/" ? { "Cache-Control": "no-store" } : {}),
         ...(recoveryAdmitted === undefined ? {} : privateRecoveryPageHeaders)
       }
     })
@@ -414,39 +428,36 @@ export async function startExample(options: {
         const plain = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Account</title><h1>Account</h1>${links}</html>`
         let html = plain
         if (fixtureMode && options.publicOrigin === undefined) {
-          // Only display fields cross into the local example; never serialize the session.
-          const profile = encodeURIComponent(
-            JSON.stringify({
-              name: session.user.name,
-              email: session.user.email
-            })
-          )
+          const profile = encodeProfile(session.user)
           const index = await readIndex()
-          const shell = index.replace(
-            /<!-- account-menu:start -->[\s\S]*?<!-- account-menu:end -->/u,
-            '<div id="account-menu"></div>'
+          const account = index.replace(
+            /<main id="app"[^>]*><\/main>/u,
+            () => `<main id="app" class="mx-auto grid w-full max-w-xl gap-6 px-4 py-8" data-account-profile="${profile}">
+              <h1 class="font-heading text-2xl font-semibold">Account</h1>
+              <section id="account-user" class="rounded-xl bg-card p-4 ring-1 ring-foreground/10"></section>
+              <div class="flex flex-wrap gap-4 text-sm underline">${links}</div>
+            </main>`
           )
-          if (shell !== index) {
-            const account = shell.replace(
-              /<main id="app"[^>]*><\/main>/u,
-              () => `<main id="app" class="mx-auto grid w-full max-w-xl gap-6 px-4 py-8" data-account-profile="${profile}">
-                <h1 class="font-heading text-2xl font-semibold">Account</h1>
-                <section id="account-user" class="rounded-xl bg-card p-4 ring-1 ring-foreground/10"></section>
-                <div class="flex flex-wrap gap-4 text-sm underline">${links}</div>
-              </main>`
-            )
-            if (account !== shell) html = account
-          }
+          if (account !== index) html = account
         }
         return new Response(html, {
           headers: { ...headers, "Content-Type": "text/html; charset=utf-8" }
         })
       }
-      if (path === "/")
-        return new Response(null, {
-          status: 303,
-          headers: { Location: signInPath }
+      if (path === "/" && fixtureMode && options.publicOrigin === undefined) {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+          query: { disableCookieCache: true, disableRefresh: true }
         })
+        const profile =
+          session && session.session.userId === session.user.id
+            ? session.user
+            : undefined
+        return (
+          (await assets(path, fixtureMode, undefined, profile)) ??
+          new Response(null, { status: 404 })
+        )
+      }
       return (
         (await assets(path, fixtureMode)) ?? new Response(null, { status: 404 })
       )

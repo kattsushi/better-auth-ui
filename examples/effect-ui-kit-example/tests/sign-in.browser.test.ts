@@ -143,7 +143,6 @@ it("shows the real example composition without activating unsupported actions", 
       const header = page.getByRole("banner")
       const placeholders = [
         header.getByRole("button", { name: "Organization" }),
-        header.getByRole("button", { name: "Account" }),
         ...["Magic Link", "Email Code", "Passkey", "GitHub"].map((method) =>
           card.getByRole("button", { name: `Continue with ${method}` })
         ),
@@ -177,6 +176,17 @@ it("shows the real example composition without activating unsupported actions", 
         await page.locator("body").getAttribute("data-submitted")
       ).toBeNull()
       expect(await page.getByRole("menu").count()).toBe(0)
+      const account = header.getByRole("button", {
+        name: "Account",
+        exact: true
+      })
+      expect(await account.isEnabled()).toBe(true)
+      await account.click()
+      await page
+        .getByRole("menuitem", { name: "Sign Up", exact: true })
+        .waitFor()
+      await page.keyboard.press("Escape")
+      expect(await account.getAttribute("aria-expanded")).toBe("false")
       expect(page.url()).toBe(signIn)
       expect(requests).toEqual([])
     } finally {
