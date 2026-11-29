@@ -10,7 +10,7 @@ type Endpoint = { path?: string | undefined; method?: string | undefined }
 type Scope = { active: boolean; attempted: boolean }
 type UpdateMany = Parameters<DBAdapter["updateMany"]>[0]
 
-const completionPath = "/reset-password"
+export const linkRecoveryCompletionProviderPath = "/reset-password"
 const denied = () =>
   new APIError("BAD_REQUEST", { message: "Password recovery not confirmed" })
 
@@ -67,7 +67,7 @@ export function createFixturePasswordRecoveryLinkWriteGuard(
     if (model !== "account") return undefined
     const scope = scopes.getStore()
     const endpoint = currentEndpoint()
-    const isCompletion = endpoint?.path === completionPath
+    const isCompletion = endpoint?.path === linkRecoveryCompletionProviderPath
     return scope || isCompletion ? { scope, endpoint, isCompletion } : undefined
   }
 
@@ -172,5 +172,9 @@ export function createFixturePasswordRecoveryLinkWriteGuard(
     )
   }
 
-  return { runScoped, wrapAdapter }
+  return {
+    runScoped,
+    wrapAdapter,
+    hasActiveScope: () => scopes.getStore()?.active === true
+  }
 }

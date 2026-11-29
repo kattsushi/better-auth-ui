@@ -1,13 +1,11 @@
 import { tryGetCurrentAuthEndpointContext } from "@better-auth/core/context"
 import type { DBAdapter } from "@better-auth/core/db/adapter"
 import { betterAuth, type BetterAuthPlugin } from "better-auth"
-import { createAuthMiddleware } from "better-auth/api"
 import { getMigrations } from "better-auth/db/migration"
-import { AsyncLocalStorage } from "node:async_hooks"
 import { randomBytes } from "node:crypto"
 import { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
-import { createFixturePasswordRecoveryLinkWriteGuard } from "../server/fixture-password-recovery-link-write-guard"
+import { createFixturePasswordRecoveryLinkPolicy } from "../server/fixture-password-recovery-link-policy"
 
 const origin = "http://127.0.0.1:3100"
 const previousPassword = "synthetic-previous-password"
@@ -70,7 +68,12 @@ function interceptDiagnostics() {
   }
 }
 
-type WriteWitness = { attempts: number; guarded: boolean; count: number }
+type WriteWitness = {
+  attempts: number
+  guarded: boolean
+  count: number
+  revokesSessions: boolean
+}
 
 function observeCredentialWrites(adapter: DBAdapter, witness: WriteWitness) {
   return {
@@ -82,6 +85,9 @@ function observeCredentialWrites(adapter: DBAdapter, witness: WriteWitness) {
       if (!isConfirmation || input.model !== "account")
         return adapter.updateMany(input)
       witness.attempts++
+      witness.revokesSessions =
+        endpoint.context.options.emailAndPassword
+          ?.revokeSessionsOnPasswordReset === true
       witness.guarded = [null, ""].every((value) =>
         input.where.some(
           (clause) =>
@@ -126,18 +132,19 @@ test.each([false, true])(
     }
     const sqlite = new DatabaseSync(":memory:")
     const issuance: { count: number; token?: string } = { count: 0 }
-    const write: WriteWitness = { attempts: 0, guarded: false, count: 0 }
-    const confirmationScope = new AsyncLocalStorage<true>()
-    let scopedOverrides = 0
-    const guard = createFixturePasswordRecoveryLinkWriteGuard(
-      tryGetCurrentAuthEndpointContext
-    )
-    const protection = {
+    const write: WriteWitness = {
+      attempts: 0,
+      guarded: false,
+      count: 0,
+      revokesSessions: false
+    }
+    const policy = createFixturePasswordRecoveryLinkPolicy()
+    const observation = {
       id: "fixture-recovery-write-witness",
       init({ adapter }) {
         return {
           context: {
-            adapter: guard.wrapAdapter(observeCredentialWrites(adapter, write))
+            adapter: observeCredentialWrites(adapter, write)
           }
         }
       }
@@ -150,27 +157,7 @@ test.each([false, true])(
       database: sqlite,
       logger: { disabled: true },
       telemetry: { enabled: false },
-      plugins: [protection],
-      hooks: {
-        before: createAuthMiddleware((ctx) => {
-          if (
-            !confirmationScope.getStore() ||
-            ctx.path !== "/reset-password" ||
-            ctx.method !== "POST"
-          )
-            return Promise.resolve(undefined)
-          scopedOverrides++
-          return Promise.resolve({
-            context: {
-              context: {
-                options: {
-                  emailAndPassword: { revokeSessionsOnPasswordReset: true }
-                }
-              }
-            }
-          })
-        })
-      },
+      plugins: [observation, policy.plugin],
       emailAndPassword: {
         enabled: true,
         autoSignIn: false,
@@ -263,32 +250,29 @@ test.each([false, true])(
               .revokeSessionsOnPasswordReset
         )
       expect(await globalRevocationEnabled()).toBe(false)
-      expect(scopedOverrides).toBe(0)
       const confirmed = await privateOperation("confirmation", () =>
-        confirmationScope.run(true, () =>
-          guard.runScoped(async () => {
-            // Exercise the pinned HTTP handler, without creating a listener.
-            const reply = await auth.handler(
-              new Request(`${origin}/api/auth/reset-password`, {
-                method: "POST",
-                headers: { Origin: origin, "Content-Type": "application/json" },
-                body: JSON.stringify({ token, newPassword }),
-                redirect: "error"
-              })
-            )
-            const result: unknown = await reply.json()
-            return {
-              status: reply.status,
-              accepted:
-                typeof result === "object" &&
-                result !== null &&
-                "status" in result &&
-                result.status === true,
-              setsCookie: reply.headers.has("set-cookie"),
-              redirects: reply.redirected || reply.headers.has("location")
-            }
-          })
-        )
+        policy.runScoped(async () => {
+          // Exercise the pinned HTTP handler, without creating a listener.
+          const reply = await auth.handler(
+            new Request(`${origin}/api/auth/reset-password`, {
+              method: "POST",
+              headers: { Origin: origin, "Content-Type": "application/json" },
+              body: JSON.stringify({ token, newPassword }),
+              redirect: "error"
+            })
+          )
+          const result: unknown = await reply.json()
+          return {
+            status: reply.status,
+            accepted:
+              typeof result === "object" &&
+              result !== null &&
+              "status" in result &&
+              result.status === true,
+            setsCookie: reply.headers.has("set-cookie"),
+            redirects: reply.redirected || reply.headers.has("location")
+          }
+        })
       )
       expect(confirmed).toEqual({
         status: 200,
@@ -297,7 +281,12 @@ test.each([false, true])(
         redirects: false
       })
       expect(await globalRevocationEnabled()).toBe(false)
-      expect(write).toEqual({ attempts: 1, guarded: true, count: 1 })
+      expect(write).toEqual({
+        attempts: 1,
+        guarded: true,
+        count: 1,
+        revokesSessions: true
+      })
       expect(sessionCount(sqlite, email)).toBe(0)
       expect(sessionCount(sqlite, unrelatedEmail)).toBe(1)
       expect(await isSignedOut(first)).toBe(true)
@@ -317,7 +306,7 @@ test.each([false, true])(
         }
       )
       expect(unchangedEmailState).toBe(true)
-      expect(scopedOverrides).toBe(1)
+      expect(await globalRevocationEnabled()).toBe(false)
     } finally {
       delete issuance.token
       try {
