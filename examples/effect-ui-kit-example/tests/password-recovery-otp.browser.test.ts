@@ -1,3 +1,5 @@
+import { get } from "node:http"
+import { text } from "node:stream/consumers"
 import type { Page } from "playwright"
 import { expect, it } from "vitest"
 import { fixture, startExample } from "../server/example"
@@ -42,6 +44,31 @@ function privatePlaywright() {
     )
   }
   return safely("load Chromium driver", () => import("playwright"))
+}
+
+function bareQueryPage(origin: string, path: string) {
+  const { hostname, port } = new URL(origin)
+  // Set the HTTP request target directly so the empty query delimiter is sent.
+  return safely(
+    "loopback page with bare query",
+    () =>
+      new Promise<{ status: number | undefined; text: () => Promise<string> }>(
+        (resolve, reject) => {
+          get(
+            {
+              hostname,
+              port,
+              path: `${path}?`,
+              headers: { Origin: origin },
+              signal: AbortSignal.timeout(4000)
+            },
+            (reply) => {
+              resolve({ status: reply.statusCode, text: () => text(reply) })
+            }
+          ).once("error", reject)
+        }
+      )
+  )
 }
 
 function localAuth(origin: string) {
@@ -162,7 +189,10 @@ it("serves recovery only to an admitted direct fixture client", async () => {
           "/",
           "/?from=fixture"
         ]) {
-          const decorated = await call(`${recoveryPage}${suffix}`)
+          const decorated =
+            suffix === "?"
+              ? await bareQueryPage(app.origin, recoveryPage)
+              : await call(`${recoveryPage}${suffix}`)
           expect(decorated.status).toBe(404)
           expect(
             await safely("check decorated recovery has no marker", async () =>
@@ -182,7 +212,10 @@ it("serves recovery only to an admitted direct fixture client", async () => {
           (await call(recoveryPage, { cookie: "unrelated=local" })).status
         ).toBe(200)
         for (const suffix of ["?", "?from=fixture"]) {
-          const decorated = await call(`${signInPage}${suffix}`)
+          const decorated =
+            suffix === "?"
+              ? await bareQueryPage(app.origin, signInPage)
+              : await call(`${signInPage}${suffix}`)
           expect(decorated.status).toBe(200)
           expect(
             await safely("check query Sign In marker", async () =>
