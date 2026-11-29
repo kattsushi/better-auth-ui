@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite"
 const storybook: StorybookConfig = {
   framework: "@storybook/html-vite",
   stories: ["../src/*.stories.ts"],
+  staticDirs: [{ from: "../../../apps/docs/public/avatars", to: "/avatars" }],
   core: { disableTelemetry: true },
   viteFinal(config) {
     return {

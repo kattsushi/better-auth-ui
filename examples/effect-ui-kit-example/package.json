@@ -54,6 +54,7 @@
           "^production",
           "typescript",
           "storybookToolchain",
+          "{workspaceRoot}/apps/docs/public/avatars/daveycodez.png",
           "{workspaceRoot}/bun.lock",
           {
             "externalDependencies": [

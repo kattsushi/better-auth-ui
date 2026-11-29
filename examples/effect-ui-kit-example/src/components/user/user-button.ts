@@ -34,10 +34,59 @@ export type UserButtonProps = typeof UserButtonPropsSchema.Type
 
 const Message = UiSchema.TaggedEnum({ Opened: {}, Closed: {} })
 
+const icons = {
+  chevrons: ["m7 10 5-5 5 5", "m7 14 5 5 5-5"],
+  settings: [
+    "M12.22 2h-.44a2 2 0 0 0-2 2v.18c0 .72-.38 1.38-1 1.74l-.42.24a2 2 0 0 1-2 0l-.16-.09a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.16.09a2 2 0 0 1 1 1.74v.48a2 2 0 0 1-1 1.74l-.16.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.16-.09a2 2 0 0 1 2 0l.42.24c.62.36 1 1.02 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18c0-.72.38-1.38 1-1.74l.42-.24a2 2 0 0 1 2 0l.16.09a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.16-.09a2 2 0 0 1-1-1.74v-.48a2 2 0 0 1 1-1.74l.16-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.16.09a2 2 0 0 1-2 0l-.42-.24a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2z",
+    "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"
+  ],
+  signIn: [
+    "M10 17l5-5-5-5",
+    "M15 12H3",
+    "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"
+  ],
+  signOut: [
+    "M10 17l5-5-5-5",
+    "M15 12h6",
+    "M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"
+  ],
+  signUp: [
+    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
+    "M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+    "M19 8v6m-3-3h6"
+  ]
+} as const
+
+type UserMenuIcon = keyof typeof icons
+
+// Use the same 24px, 2px-stroke icon treatment as the Nova reference.
+function icon<Msg>(h: Html.H<Msg>, name: UserMenuIcon, className: string) {
+  return h.svg
+    .attrs({
+      "aria-hidden": "true",
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round"
+    })
+    .class("pointer-events-none size-4 shrink-0", className)
+    .children(...icons[name].map((path) => h.path.attr("d", path)))
+}
+
+const menuItemClass =
+  "relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+
 function actions(props: UserButtonProps) {
   const authenticated = !!props.user
   const mode = authenticated ? "authenticated" : "unauthenticated"
-  const menu: { value: string; label: string; href: string }[] = []
+  const menu: {
+    value: string
+    label: string
+    href: string
+    glyph?: UserMenuIcon
+  }[] = []
   for (const link of props.links ?? []) {
     if (
       link.visibility &&
@@ -56,19 +105,31 @@ function actions(props: UserButtonProps) {
       menu.push({
         value: "settings",
         label: "Settings",
-        href: props.settingsHref
+        href: props.settingsHref,
+        glyph: "settings"
       })
     if (props.signOutHref)
       menu.push({
         value: "sign-out",
         label: "Sign Out",
-        href: props.signOutHref
+        href: props.signOutHref,
+        glyph: "signOut"
       })
   } else {
     if (props.signInHref)
-      menu.push({ value: "sign-in", label: "Sign In", href: props.signInHref })
+      menu.push({
+        value: "sign-in",
+        label: "Sign In",
+        href: props.signInHref,
+        glyph: "signIn"
+      })
     if (props.signUpHref)
-      menu.push({ value: "sign-up", label: "Sign Up", href: props.signUpHref })
+      menu.push({
+        value: "sign-up",
+        label: "Sign Up",
+        href: props.signUpHref,
+        glyph: "signUp"
+      })
   }
   return menu
 }
@@ -116,10 +177,10 @@ export const UserButton = Html.component({
               })
             })
             .class(
-              "inline-flex min-w-0 cursor-pointer items-center gap-2 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+              "inline-flex min-w-0 cursor-pointer items-center justify-center outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default",
               iconOnly
                 ? "rounded-full"
-                : "rounded-lg px-2.5 py-2.5 hover:bg-accent",
+                : "gap-1.5 rounded-lg border border-transparent bg-clip-padding px-2.5 py-2.5 text-sm font-normal whitespace-nowrap transition-all select-none hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
               className
             )
             .children(
@@ -129,20 +190,10 @@ export const UserButton = Html.component({
               !iconOnly &&
                 !user &&
                 !pending &&
-                h.span.class("text-sm").children("Account"),
-              !iconOnly &&
-                h.svg
-                  .attrs({
-                    "aria-hidden": "true",
-                    viewBox: "0 0 24 24",
-                    fill: "none",
-                    stroke: "currentColor",
-                    "stroke-width": "2",
-                    "stroke-linecap": "round",
-                    "stroke-linejoin": "round"
-                  })
-                  .class("ml-auto size-4 shrink-0")
-                  .children(h.path.attr("d", "m7 10 5-5 5 5M7 14l5 5 5-5"))
+                h.span
+                  .class("grid flex-1 text-left text-sm/tight")
+                  .children("Account"),
+              !iconOnly && icon(h, "chevrons", "ml-auto")
             ),
           menu
             .positioner(h.div.class("m-0 border-0 bg-transparent p-0"))
@@ -150,28 +201,33 @@ export const UserButton = Html.component({
               menu
                 .popup(h.div)
                 .class(
-                  "min-w-40 max-w-[48svw] rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 md:min-w-56"
+                  "max-h-(--available-height) w-(--anchor-width) min-w-40 max-w-[48svw] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 md:min-w-56"
                 )
                 .children(
                   user &&
                     h.div
-                      .class("px-2 py-1.5")
+                      .class(
+                        "px-1.5 py-1 text-sm font-normal text-muted-foreground"
+                      )
                       .children(UserView(h, { props: { user } })),
                   user &&
-                    items.length > 0 &&
-                    menu.separator(h.div).class("my-1 h-px bg-border"),
-                  ...items.map(({ value, href, label }) =>
+                    items.some(({ value }) => value !== "sign-out") &&
+                    menu.separator(h.div).class("-mx-1 my-1 h-px bg-border"),
+                  ...items.flatMap(({ value, href, label, glyph }) => [
+                    value === "sign-out" &&
+                      menu.separator(h.div).class("-mx-1 my-1 h-px bg-border"),
                     menu
                       .linkItem({
                         element: h.a.attr("href", href),
                         value,
                         closeOnClick: true
                       })
-                      .class(
-                        "flex cursor-pointer rounded-md px-2 py-1.5 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                      .class(menuItemClass)
+                      .children(
+                        glyph && icon(h, glyph, "text-muted-foreground"),
+                        label
                       )
-                      .children(label)
-                  )
+                  ])
                 )
             )
         )
