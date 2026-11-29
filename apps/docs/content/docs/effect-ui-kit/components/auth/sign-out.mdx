@@ -1,13 +1,9 @@
 ---
-title: <SignOut />
+title: SignOut
 description: Sign out the current browser session and handle confirmation before redirecting.
 ---
 
-## Preview
-
-These stories use a fixture Layer instead of Better Auth. They do not contact an auth server or change a session.
-
-### Pending
+## Usage
 
 <ZaidanStory
   storyId="effect-ui-kit-sign-out--pending"
@@ -15,65 +11,6 @@ These stories use a fixture Layer instead of Better Auth. They do not contact an
   title="Sign Out pending"
   height={160}
 />
-
-### Unconfirmed
-
-<ZaidanStory
-  storyId="effect-ui-kit-sign-out--unconfirmed"
-  basePath="/storybook/effect-ui-kit"
-  title="Sign Out unconfirmed"
-  height={160}
-/>
-
-### Confirmed
-
-<ZaidanStory
-  storyId="effect-ui-kit-sign-out--signed-out"
-  basePath="/storybook/effect-ui-kit"
-  title="Sign Out confirmed"
-  height={160}
-/>
-
-The component renders no visible UI after confirmation. The story displays the event instead of navigating.
-
-## Installation
-
-<Tabs items={["npm", "pnpm", "yarn", "bun"]}>
-<Tab value="npm">
-
-```bash
-npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/sign-out.json
-```
-
-</Tab>
-<Tab value="pnpm">
-
-```bash
-pnpm dlx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/sign-out.json
-```
-
-</Tab>
-<Tab value="yarn">
-
-```bash
-yarn dlx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/sign-out.json
-```
-
-</Tab>
-<Tab value="bun">
-
-```bash
-bunx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/sign-out.json
-```
-
-</Tab>
-</Tabs>
-
-## Usage
-
-The CLI installs app-owned source at `src/components/auth/sign-out.ts`. The component runs the [SignOut SDK command](/docs/effect-ui/commands/auth/sign-out) once per mount and shows a spinner while the result is pending.
-
-In the real local fixture, opening `/auth/sign-out` does not send a sign-out request. The page mounts the component only after the user activates the **Sign Out** button. Provide the real `signOutLayer` with your Better Auth client and let your app handle navigation:
 
 ```ts
 import { signOutLayer } from "@better-auth-ui/effect-ui"
@@ -94,7 +31,11 @@ function mountSignOut(root: HTMLElement) {
 }
 ```
 
-The example redirects only on `SignedOut`. Unlike the [shadcn SignOut component](/docs/shadcn/components/auth/sign-out), which redirects on mutation success or error, the Effect component intentionally stays put when the result is unconfirmed. It shows “Could not confirm sign-out.” and emits no event. An unconfirmed result does not tell you whether the server processed the sign-out. Confirmation means the current browser session is no longer present; protected routes still need server-side authorization.
+## Installation
+
+```npm
+npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/sign-out.json
+```
 
 ## Props
 

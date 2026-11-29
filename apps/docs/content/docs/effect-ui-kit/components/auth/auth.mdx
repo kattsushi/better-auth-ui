@@ -1,5 +1,5 @@
 ---
-title: <Auth />
+title: Auth
 description: An authentication view that composes SignIn.
 ---
 
@@ -33,7 +33,8 @@ npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/auth-view.json
 <TypeTable type={{
   rememberMe: { type: "boolean", default: "false", description: "Show the Remember me checkbox." },
   previewLayout: { type: "boolean", default: "false", description: "Show inactive provider and account links for layout previews." },
-  exampleLayout: { type: "boolean", default: "false", description: "Use the live example layout with inert Magic Link, Email Code, Passkey, GitHub, Forgot password, and Sign Up controls. Takes precedence over previewLayout and does not enable those flows." }
+  exampleLayout: { type: "boolean", default: "false", description: "Use the live example layout. Provider buttons stay inactive, and account links without destinations are inactive. Takes precedence over previewLayout." },
+  signUpHref: { type: "string", default: "undefined", description: "Destination for the Sign Up link in the example or preview layout. The link is inactive without a destination or while sign-in is in progress." }
 }} />
 
 ## Events
