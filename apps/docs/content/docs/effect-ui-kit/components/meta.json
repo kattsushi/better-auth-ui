@@ -13,6 +13,10 @@
     "auth/reset-password",
     "auth/password-recovery-otp",
     "auth/verify-email-otp",
-    "auth/verify-email-link"
+    "auth/verify-email-link",
+    "---User---",
+    "user/user-avatar",
+    "user/user-button",
+    "user/user-view"
   ]
 }

@@ -154,6 +154,25 @@ const items: readonly Item[] = [
         "src/components/auth/password-recovery-otp.ts"
       ]
     ]
+  },
+  {
+    name: "user-avatar",
+    title: "UserAvatar",
+    dependencies: kit,
+    items: ["nova"],
+    files: [["user/user-avatar.ts", "src/components/user/user-avatar.ts"]]
+  },
+  {
+    name: "user-button",
+    title: "UserButton",
+    items: ["user-avatar", "user-view"],
+    files: [["user/user-button.ts", "src/components/user/user-button.ts"]]
+  },
+  {
+    name: "user-view",
+    title: "UserView",
+    items: ["user-avatar"],
+    files: [["user/user-view.ts", "src/components/user/user-view.ts"]]
   }
 ]
 

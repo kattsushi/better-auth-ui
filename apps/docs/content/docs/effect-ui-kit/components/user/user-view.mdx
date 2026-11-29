@@ -1,0 +1,42 @@
+---
+title: UserView
+description: Show a user's avatar, primary label, and optional email subtitle.
+---
+
+## Usage
+
+<ZaidanStory
+  storyId="effect-ui-kit-user--user-view"
+  basePath="/storybook/effect-ui-kit"
+  title="UserView"
+  height={220}
+/>
+
+```ts
+import { BrowserHost } from "@effect/ui/html"
+import { Effect, Fiber, Layer } from "effect"
+import { UserView } from "@/components/user/user-view"
+
+function mountUserView(root: HTMLElement) {
+  const app = BrowserHost.mount(UserView, { user: { name: "Ada Lovelace", email: "ada@example.test" } }, root)
+  const fiber = Effect.runFork(Layer.launch(app))
+  return () => Effect.runFork(Fiber.interrupt(fiber))
+}
+```
+
+This compact view is read-only. Supply profile fields from your app; it does not fetch them or render account settings.
+
+## Installation
+
+```npm
+npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/user-view.json
+```
+
+## Props
+
+<TypeTable type={{
+  user: { type: "UserIdentity", description: "Optional profile fields. The primary label prefers displayUsername, then name, then email." },
+  hideSubtitle: { type: "boolean", description: "Hide the secondary email line." },
+  isPending: { type: "boolean", description: "Show skeletons until you supply a user." },
+  className: { type: "string", description: "Additional classes on the view root." }
+}} />

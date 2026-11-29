@@ -1,0 +1,91 @@
+import { BrowserHost } from "@effect/ui/html"
+import type { Meta, StoryObj } from "@storybook/html-vite"
+import { Effect, Fiber, Layer } from "effect"
+import { UserAvatar as Avatar } from "./components/user/user-avatar"
+import { UserButton as Button } from "./components/user/user-button"
+import { UserView as View } from "./components/user/user-view"
+import "./styles.css"
+
+const user = { name: "Ada Lovelace", email: "ada@example.test" }
+const tag = "effect-kit-user-preview"
+class UserPreview extends HTMLElement {
+  connectedCallback() {
+    this.dispatchEvent(new Event("preview-connect"))
+  }
+
+  disconnectedCallback() {
+    this.dispatchEvent(new Event("preview-disconnect"))
+  }
+}
+if (!customElements.get(tag)) customElements.define(tag, UserPreview)
+
+function preview(mount: (host: HTMLElement) => Layer.Layer<never>) {
+  const canvas = document.createElement("main")
+  canvas.className =
+    "flex min-h-screen w-full items-start justify-center bg-background px-4 py-6 text-foreground"
+  const element = document.createElement(tag)
+  element.className = "contents"
+  canvas.append(element)
+  let stop: (() => void) | undefined
+  element.addEventListener("preview-connect", () => {
+    const host = document.createElement("div")
+    element.replaceChildren(host)
+    const fiber = Effect.runFork(Layer.launch(mount(host)))
+    stop = () => {
+      Effect.runFork(Fiber.interrupt(fiber))
+    }
+  })
+  element.addEventListener("preview-disconnect", () => {
+    stop?.()
+    stop = undefined
+  })
+  return canvas
+}
+
+export default {
+  title: "Effect UI Kit/User",
+  parameters: { controls: { disable: true } }
+} satisfies Meta
+
+export const UserAvatar: StoryObj = {
+  render: () => preview((host) => BrowserHost.mount(Avatar, { user }, host))
+}
+
+export const UserButton: StoryObj = {
+  render: () =>
+    preview((host) =>
+      BrowserHost.mount(
+        Button,
+        {
+          user,
+          settingsHref: "#settings",
+          signOutHref: "#sign-out"
+        },
+        host
+      )
+    )
+}
+
+export const UserView: StoryObj = {
+  render: () => preview((host) => BrowserHost.mount(View, { user }, host))
+}
+
+export const Pending: StoryObj = {
+  render: () =>
+    preview((host) => BrowserHost.mount(View, { isPending: true }, host))
+}
+
+export const SignedOut: StoryObj = {
+  render: () =>
+    preview((host) =>
+      BrowserHost.mount(
+        Button,
+        {
+          size: "icon",
+          signInHref: "#sign-in",
+          signUpHref: "#sign-up"
+        },
+        host
+      )
+    )
+}
