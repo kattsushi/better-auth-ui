@@ -1,0 +1,124 @@
+import {
+  isSignedOutRecoveryRequest,
+  readRecoveryBody
+} from "./fixture-password-recovery"
+
+const requestPath = "/api/auth/request-password-reset"
+const resetPath = "/auth/reset-password"
+const privateHeaders = {
+  "Cache-Control": "no-store",
+  "Referrer-Policy": "no-referrer"
+}
+
+type LinkRequestOptions = {
+  origin: string
+  authCookiePrefix: string
+  dispatch: (request: Request) => Promise<Response>
+}
+
+const failure = (status: number) =>
+  Response.json(
+    { error: "Password recovery not confirmed" },
+    { status, headers: privateHeaders }
+  )
+
+function parseEmail(text: string) {
+  const data: unknown = JSON.parse(text)
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    Array.isArray(data) ||
+    Object.keys(data).length !== 2 ||
+    !("email" in data) ||
+    typeof data.email !== "string" ||
+    !("redirectTo" in data) ||
+    data.redirectTo !== resetPath
+  )
+    return undefined
+
+  const email = data.email.trim().toLowerCase()
+  return email.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(email)
+    ? email
+    : undefined
+}
+
+function isConfirmed(data: unknown) {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    !Array.isArray(data) &&
+    "status" in data &&
+    data.status === true &&
+    !("action" in data) &&
+    !("redirect" in data) &&
+    !("url" in data) &&
+    !("error" in data)
+  )
+}
+
+/** Unmounted fixture boundary. The original target must precede URL normalization. */
+export async function handleFixturePasswordRecoveryLinkRequest(
+  request: Request,
+  requestTarget: string,
+  { origin, authCookiePrefix, dispatch }: LinkRequestOptions
+) {
+  const url = new URL(request.url)
+  if (
+    request.method !== "POST" ||
+    requestTarget !== requestPath ||
+    url.href !== `${url.origin}${requestPath}`
+  )
+    return failure(404)
+
+  if (
+    url.origin !== origin ||
+    request.headers.get("Origin") !== origin ||
+    request.headers.get("Sec-Fetch-Site") === "cross-site" ||
+    !isSignedOutRecoveryRequest(request.headers, authCookiePrefix)
+  )
+    return failure(403)
+
+  if (
+    request.headers
+      .get("Content-Type")
+      ?.split(";", 1)[0]
+      ?.trim()
+      .toLowerCase() !== "application/json"
+  )
+    return failure(400)
+
+  const body = await readRecoveryBody(request)
+  if ("status" in body) return failure(body.status)
+  let email: string | undefined
+  try {
+    email = parseEmail(body.text)
+  } catch {
+    return failure(400)
+  }
+  if (!email) return failure(400)
+
+  try {
+    const outgoing = new Request(`${origin}${requestPath}`, {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ email, redirectTo: resetPath }),
+      redirect: "error",
+      signal: request.signal
+    })
+    const reply = await dispatch(outgoing)
+    if (reply.status === 429) return failure(429)
+    if (reply.status >= 400 && reply.status < 500) return failure(400)
+    if (
+      reply.status !== 200 ||
+      reply.redirected ||
+      reply.type === "opaqueredirect" ||
+      reply.headers.has("Location") ||
+      reply.headers.has("Set-Cookie") ||
+      !isConfirmed(await reply.json())
+    )
+      return failure(500)
+    return Response.json({ status: true }, { headers: privateHeaders })
+  } catch {
+    return failure(500)
+  }
+}

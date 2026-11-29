@@ -138,7 +138,7 @@ const recoveryBodyReadDeadlineMs = 2000
 
 type BodyRead = { text: string } | { status: 400 | 408 | 413 }
 
-async function readRecoveryBody(request: Request): Promise<BodyRead> {
+export async function readRecoveryBody(request: Request): Promise<BodyRead> {
   if (!request.body || request.body.locked || request.bodyUsed)
     return { status: 400 }
   const reader = request.body.getReader()
