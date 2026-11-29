@@ -6,6 +6,9 @@ import { Command, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
 import { Schema } from "effect"
 
+/** Commands required by the separately installed SignOut view. */
+export const signOutViewLayer = SignOutCommand.layer
+
 export const SignOutMessage = UiSchema.TaggedEnum({
   Settled: { outcome: SignOutOutcome }
 })

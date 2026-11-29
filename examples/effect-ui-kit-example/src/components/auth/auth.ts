@@ -1,6 +1,10 @@
+import { SignInEmail } from "@better-auth-ui/effect-ui"
 import { Html } from "@effect/ui/html"
 import { Schema } from "effect"
 import { SignIn, SignInEvent, SignInProps } from "./sign-in"
+
+/** Commands required by the installed Auth view. */
+export const authViewLayer = SignInEmail.layer
 
 export const Auth = Html.component({
   name: "Auth",

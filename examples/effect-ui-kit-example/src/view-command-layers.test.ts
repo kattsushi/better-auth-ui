@@ -1,0 +1,52 @@
+import {
+  AuthSettings,
+  SessionStatus,
+  SignInEmail,
+  SignOut as SignOutCommand,
+  authLayer
+} from "@better-auth-ui/effect-ui"
+import { createAuthClient } from "better-auth/client"
+import { Effect, Layer, Option } from "effect"
+import { expect, it } from "vitest"
+import { authViewLayer } from "./components/auth/auth"
+import { signOutViewLayer } from "./components/auth/sign-out"
+
+const authClient = createAuthClient()
+
+function inspect<A>(viewLayer: Layer.Layer<A, never, AuthSettings>) {
+  const layers = viewLayer.pipe(Layer.provideMerge(authLayer({ authClient })))
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const settings = yield* AuthSettings
+      expect(settings.authClient).toBe(authClient)
+      return {
+        signIn: Option.isSome(yield* Effect.serviceOption(SignInEmail)),
+        session: Option.isSome(yield* Effect.serviceOption(SessionStatus)),
+        signOut: Option.isSome(yield* Effect.serviceOption(SignOutCommand))
+      }
+    }).pipe(Effect.provide(layers))
+  )
+}
+
+it("the Auth view group supplies Sign In and no other commands", async () => {
+  expect(await inspect(authViewLayer)).toEqual({
+    signIn: true,
+    session: false,
+    signOut: false
+  })
+})
+
+it("Sign Out is a separate group that can be added explicitly", async () => {
+  expect(await inspect(signOutViewLayer)).toEqual({
+    signIn: false,
+    session: false,
+    signOut: true
+  })
+  expect(
+    await inspect(Layer.mergeAll(authViewLayer, signOutViewLayer))
+  ).toEqual({
+    signIn: true,
+    session: false,
+    signOut: true
+  })
+})
