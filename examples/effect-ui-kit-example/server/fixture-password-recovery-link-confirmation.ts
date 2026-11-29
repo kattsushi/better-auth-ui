@@ -4,6 +4,7 @@ import {
 } from "./fixture-password-recovery.ts"
 
 const path = "/api/auth/reset-password"
+export { path as linkRecoveryConfirmationPath }
 const privateHeaders = {
   "Cache-Control": "no-store",
   "Referrer-Policy": "no-referrer"

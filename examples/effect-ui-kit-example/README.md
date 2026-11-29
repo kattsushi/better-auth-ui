@@ -179,9 +179,18 @@ URL out of logs, traces, and test artifacts. This equivalence applies only to
 the response, not its timing or whether the request always settles. The
 acknowledgement does not confirm delivery, and the fixture sends no mail.
 
-The provider callback, reset page, and completion POST stay unmounted. Default
-startup, Vite, and Neon do not expose the request route. This opt-in is separate
-from OTP recovery and email ownership verification.
+The provider callback and reset page stay unmounted. Default startup, Vite, and
+Neon do not expose the request or confirmation route. Issuance capture does not
+enable confirmation.
+
+Synthetic tests can separately opt into `enablePasswordRecoveryLinkCompletion`
+on a direct loopback SQLite `startExample` instance without `publicOrigin`.
+This enables only `POST /api/auth/reset-password`, not link issuance. A successful
+signed-out confirmation changes an existing password and revokes that account's
+prior sessions without signing in or changing email verification. An unconfirmed
+response does not prove nothing changed. Keep all recovery inputs in process and
+out of logs and artifacts. These options are independent of OTP recovery and
+email ownership verification.
 
 ### Install the standalone recovery view
 

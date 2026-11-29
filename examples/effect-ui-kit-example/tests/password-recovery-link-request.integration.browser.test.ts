@@ -3,6 +3,7 @@ import { fixture, startExample } from "../server/example"
 import { fixturePasswordlessRecoveryEmail } from "../server/fixture-password-recovery"
 
 const requestPath = "/api/auth/request-password-reset"
+const confirmationPath = "/api/auth/reset-password"
 const resetPage = "/auth/reset-password"
 const otpPath = "/api/auth/email-otp/request-password-reset"
 const ownershipPath = "/api/auth/send-verification-email"
@@ -125,6 +126,168 @@ it("leaves the request closed by default and when publicOrigin is set", async ()
       expect(captures).toBe(0)
     }
   )
+})
+
+it("requires an independent direct-fixture opt-in for link confirmation", async () => {
+  const emptyConfirmation = (origin: string) =>
+    call(origin, confirmationPath, json({}, { Origin: origin }))
+  await withFixture({}, async (origin) => {
+    await expectPublic(await emptyConfirmation(origin), 404, "", false)
+  })
+  let siblingCaptures = 0
+  await withFixture(
+    {
+      capturePasswordRecoveryOtp: () => {
+        siblingCaptures++
+      }
+    },
+    async (origin) => {
+      await expectPublic(await emptyConfirmation(origin), 404, "", false)
+      expect(siblingCaptures).toBe(0)
+    }
+  )
+  await withFixture(
+    {
+      enablePasswordRecoveryLinkCompletion: true,
+      publicOrigin: "http://127.0.0.1:3100"
+    },
+    async (origin) => {
+      await expectPublic(await emptyConfirmation(origin), 404, "", false)
+    }
+  )
+  await withFixture(
+    { enablePasswordRecoveryLinkCompletion: true },
+    async (origin) => {
+      await expectPublic(await emptyConfirmation(origin), 400, failure)
+      await expectPublic(await requestReset(origin), 404, "", false)
+      await expectPublic(await call(origin, confirmationPath), 404, "", false)
+      await expectPublic(await call(origin, resetPage), 404, "", false)
+    }
+  )
+})
+
+it("confirms an eligible reset over direct SQLite without signing in", async () => {
+  if (
+    ["DEBUG", "DEBUG_FILE", "NODE_DEBUG", "NODE_DEBUG_NATIVE", "PWDEBUG"].some(
+      (name) => process.env[name]
+    )
+  )
+    throw new Error("Disable diagnostic output for the private fixture")
+
+  const handoff: { captureCount: number; value?: string } = { captureCount: 0 }
+  const unrelatedEmail = "unrelated-recovery@example.test"
+  const newPassword = "synthetic-replacement-password"
+  try {
+    await withFixture(
+      {
+        enablePasswordRecoveryLinkCompletion: true,
+        capturePasswordRecoveryLink(value) {
+          handoff.captureCount++
+          handoff.value = value
+        }
+      },
+      async (origin) => {
+        const post = (
+          path: string,
+          body: object,
+          headers: Record<string, string> = {}
+        ) => call(origin, path, json(body, { Origin: origin, ...headers }))
+        const signIn = (email: string, password: string) =>
+          post("/api/auth/sign-in/email", { email, password })
+        const cookieFor = async (email: string) => {
+          const reply = await signIn(email, fixture.password)
+          expect(reply.status).toBe(200)
+          const cookie = reply.headers
+            .getSetCookie()
+            .map((value) => value.split(";", 1)[0])
+            .join("; ")
+          if (!cookie) throw new Error("Missing synthetic sign-in cookie")
+          return cookie
+        }
+        const session = (cookie: string) =>
+          call(
+            origin,
+            "/api/auth/get-session?disableCookieCache=true&disableRefresh=true",
+            { headers: { Cookie: cookie } }
+          )
+        const before = async (cookie: string, email: string) => {
+          const reply = await session(cookie)
+          expect(reply.status).toBe(200)
+          const result: unknown = await reply.json().catch(() => null)
+          return (
+            typeof result === "object" &&
+            result !== null &&
+            "user" in result &&
+            typeof result.user === "object" &&
+            result.user !== null &&
+            "email" in result.user &&
+            result.user.email === email
+          )
+        }
+        const registered = await post("/api/auth/sign-up/email", {
+          name: "Unrelated fixture",
+          email: unrelatedEmail,
+          username: "unrelated.fixture",
+          password: fixture.password
+        })
+        expect(registered.status).toBe(200)
+        const first = await cookieFor(fixture.email)
+        const second = await cookieFor(fixture.email)
+        const unrelated = await cookieFor(unrelatedEmail)
+        expect(first !== second).toBe(true)
+        expect(await before(first, fixture.email)).toBe(true)
+        expect(await before(second, fixture.email)).toBe(true)
+        expect(await before(unrelated, unrelatedEmail)).toBe(true)
+        await expectPublic(
+          await post(confirmationPath, {}, { Cookie: first }),
+          403,
+          failure
+        )
+        await expectPublic(await requestReset(origin), 200, accepted)
+        expect(handoff.captureCount).toBe(1)
+        const value = handoff.value
+        delete handoff.value
+        if (!value) throw new Error("Missing private fixture delivery")
+        let token: string | undefined
+        try {
+          const delivery = new URL(value)
+          if (
+            delivery.origin === origin &&
+            delivery.pathname.startsWith(`${confirmationPath}/`)
+          )
+            token = delivery.pathname.split("/").at(-1)
+        } catch {
+          throw new Error("Invalid private fixture delivery")
+        }
+        if (!token) throw new Error("Missing private confirmation input")
+        const reply = await post(confirmationPath, { token, newPassword })
+        await expectPublic(reply, 200, accepted)
+        for (const cookie of [first, second]) {
+          const result = await session(cookie)
+          expect(result.status).toBe(200)
+          expect((await result.text()) === "null").toBe(true)
+        }
+        expect(await before(unrelated, unrelatedEmail)).toBe(true)
+        expect((await signIn(unrelatedEmail, fixture.password)).status).toBe(
+          200
+        )
+        const updated = await signIn(fixture.email, newPassword)
+        expect(updated.status).toBe(200)
+        const result: unknown = await updated.json().catch(() => null)
+        expect(
+          typeof result === "object" &&
+            result !== null &&
+            "user" in result &&
+            typeof result.user === "object" &&
+            result.user !== null &&
+            "emailVerified" in result.user &&
+            result.user.emailVerified === false
+        ).toBe(true)
+      }
+    )
+  } finally {
+    delete handoff.value
+  }
 })
 
 it("declines ordinary invalid admission and keeps the landing and completion routes closed", async () => {

@@ -31,6 +31,11 @@ import {
   verifyEmailPath
 } from "./fixture-email-verification.ts"
 import {
+  handleFixturePasswordRecoveryLinkConfirmation as handleRecoveryLinkConfirmation,
+  linkRecoveryConfirmationPath
+} from "./fixture-password-recovery-link-confirmation.ts"
+import { createFixturePasswordRecoveryLinkPolicy } from "./fixture-password-recovery-link-policy.ts"
+import {
   handleFixturePasswordRecoveryLinkRequest as handleRecoveryLinkRequest,
   linkRecoveryRequestPath
 } from "./fixture-password-recovery-link-request.ts"
@@ -40,6 +45,7 @@ import {
 } from "./fixture-password-recovery-link.ts"
 import {
   type CapturePasswordRecoveryOtp,
+  dispatchFixtureRecovery,
   fixturePasswordlessRecoveryEmail,
   fixtureRecoveryApiError,
   fixtureRecoveryEligibility,
@@ -71,7 +77,10 @@ async function setupAuth(
   captureVerificationOtp?: CaptureVerificationOtp,
   link?: ReturnType<typeof fixtureEmailLink>,
   capturePasswordRecoveryOtp?: CapturePasswordRecoveryOtp,
-  capturePasswordRecoveryLink?: CapturePasswordRecoveryLink
+  capturePasswordRecoveryLink?: CapturePasswordRecoveryLink,
+  recoveryCompletion?: ReturnType<
+    typeof createFixturePasswordRecoveryLinkPolicy
+  >
 ) {
   const secret =
     database === "fixture"
@@ -114,7 +123,7 @@ async function setupAuth(
       ...(otpRecoveryEnabled
         ? { session: { cookieCache: { enabled: false } } }
         : {}),
-      ...(otpRecoveryEnabled || recoveryLink
+      ...(otpRecoveryEnabled || recoveryLink || recoveryCompletion
         ? { onAPIError: fixtureRecoveryApiError }
         : {}),
       ...(sqlite
@@ -129,7 +138,8 @@ async function setupAuth(
               ...(otpRecoveryEnabled && recoveryEligible
                 ? [fixtureRecoveryEligibility(recoveryEligible)]
                 : []),
-              ...(recoveryLink ? [recoveryLink.plugin] : [])
+              ...(recoveryLink ? [recoveryLink.plugin] : []),
+              ...(recoveryCompletion ? [recoveryCompletion.plugin] : [])
             ],
             ...(link ? { emailVerification: link.emailVerification } : {}),
             hooks: {
@@ -268,6 +278,8 @@ export async function startExample(options: {
   capturePasswordRecoveryOtp?: CapturePasswordRecoveryOtp
   /** Opt-in, in-process link capture for direct disposable request-only tests. */
   capturePasswordRecoveryLink?: CapturePasswordRecoveryLink
+  /** Explicitly enable link completion in the direct disposable fixture only. */
+  enablePasswordRecoveryLinkCompletion?: boolean
 }) {
   let handle: (
     request: Request,
@@ -299,6 +311,12 @@ export async function startExample(options: {
       ? fixtureEmailLink(origin, options.captureVerificationLink)
       : undefined
   try {
+    const recoveryCompletion =
+      fixtureMode &&
+      options.publicOrigin === undefined &&
+      options.enablePasswordRecoveryLinkCompletion === true
+        ? createFixturePasswordRecoveryLinkPolicy()
+        : undefined
     const { auth, close, otpRecoveryEnabled, recoveryLink } = await setupAuth(
       options.database,
       options.publicOrigin ?? origin,
@@ -309,7 +327,8 @@ export async function startExample(options: {
         : undefined,
       fixtureMode && options.publicOrigin === undefined
         ? options.capturePasswordRecoveryLink
-        : undefined
+        : undefined,
+      recoveryCompletion
     )
     const verificationPage = async (request: Request) => {
       // Read live provider state; never use its cookie cache or refresh the session.
@@ -419,6 +438,23 @@ export async function startExample(options: {
           origin,
           authCookiePrefix,
           dispatch: (input) => recoveryLink.dispatch(() => auth.handler(input))
+        })
+      }
+      if (
+        recoveryCompletion &&
+        request.method === "POST" &&
+        path === linkRecoveryConfirmationPath
+      ) {
+        return handleRecoveryLinkConfirmation(request, requestTarget, {
+          origin,
+          authCookiePrefix,
+          dispatch: (input) => {
+            const runConfirmation = () =>
+              dispatchFixtureRecovery(() =>
+                recoveryCompletion.runScoped(() => auth.handler(input))
+              )
+            return link ? link.serialize(runConfirmation) : runConfirmation()
+          }
         })
       }
       if (otpRecoveryEnabled && isRecoveryPath(path)) {
