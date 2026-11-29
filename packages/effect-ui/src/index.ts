@@ -24,6 +24,12 @@ export {
 export { SignUpEmail, SignUpOutcome, signUpEmailLayer } from "./sign-up-email"
 
 export {
+  RequestPasswordReset,
+  RequestPasswordResetOutcome,
+  requestPasswordResetLayer
+} from "./request-password-reset"
+
+export {
   RequestPasswordResetOtp,
   RequestPasswordResetOtpOutcome,
   requestPasswordResetOtpLayer
