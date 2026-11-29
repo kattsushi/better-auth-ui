@@ -2,7 +2,10 @@ import { RequestPasswordReset } from "@better-auth-ui/effect-ui"
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing"
 import { Effect, Redacted } from "effect"
 import { expect, it } from "vitest"
-import { PasswordRecoveryLinkRequest } from "./components/auth/password-recovery-link-request"
+import {
+  ForgotPassword,
+  ForgotPasswordEvent
+} from "./components/auth/forgot-password"
 
 const form = HtmlLocator.role("form", { name: "Password recovery by link" })
 const email = HtmlLocator.label("Email", { exact: true })
@@ -24,7 +27,7 @@ it("shows busy, failure and private acknowledgement without a confirmation field
   Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(PasswordRecoveryLinkRequest, {})
+        const scene = yield* HtmlScene.make(ForgotPassword, {})
         scene
           .expectExact()
           .expect(email)
@@ -70,6 +73,10 @@ it("shows busy, failure and private acknowledgement without a confirmation field
           .expect(differentEmail)
           .toHaveAttribute("type", "button")
         expect(scene.current.emitted).toEqual([])
+        scene
+          .fire(signIn, "click", {})
+          .emitted(ForgotPasswordEvent.SignInRequested())
+          .expectExact()
         scene
           .fire(differentEmail, "click", {})
           .expectExact()
