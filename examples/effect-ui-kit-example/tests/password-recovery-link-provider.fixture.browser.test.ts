@@ -96,8 +96,20 @@ function observeCredentialWrites(adapter: DBAdapter, witness: WriteWitness) {
   } satisfies DBAdapter
 }
 
+function sessionCount(sqlite: DatabaseSync, email: string) {
+  const count = sqlite
+    .prepare(`
+    SELECT count(*) AS count FROM "session" AS sessions
+    JOIN "user" AS users ON sessions.userId = users.id WHERE users.email = ?
+  `)
+    .get(email)?.["count"]
+  if (typeof count !== "number")
+    throw new TypeError("Missing fixture session count")
+  return count
+}
+
 test.each([false, true])(
-  "provider confirmation writes once and preserves emailVerified=%s",
+  "provider confirmation revokes only target sessions and preserves emailVerified=%s",
   async (verified) => {
     if (
       [
@@ -127,6 +139,7 @@ test.each([false, true])(
       }
     } satisfies BetterAuthPlugin
     const email = "recovery@example.test"
+    const unrelatedEmail = "unrelated@example.test"
     const options = {
       baseURL: origin,
       secret: randomBytes(32).toString("hex"),
@@ -137,6 +150,7 @@ test.each([false, true])(
       emailAndPassword: {
         enabled: true,
         autoSignIn: false,
+        revokeSessionsOnPasswordReset: true,
         sendResetPassword: ({ token }: { token: string }) => {
           issuance.count++
           issuance.token = token
@@ -151,15 +165,59 @@ test.each([false, true])(
         await runMigrations()
       })
       const auth = betterAuth(options)
-      await privateOperation("seed signup", async () => {
-        await auth.api.signUpEmail({
-          body: { email, name: "Recovery fixture", password: previousPassword }
+      const signUp = (address: string) =>
+        privateOperation("seed signup", async () => {
+          await auth.api.signUpEmail({
+            body: {
+              email: address,
+              name: "Recovery fixture",
+              password: previousPassword
+            }
+          })
         })
-      })
+      const startSession = (address: string) =>
+        privateOperation("seed session", async () => {
+          const { headers } = await auth.api.signInEmail({
+            body: { email: address, password: previousPassword },
+            returnHeaders: true
+          })
+          const cookie = headers
+            .getSetCookie()
+            .map((value) => value.split(";", 1)[0])
+            .join("; ")
+          if (!cookie) throw new Error("Missing fixture session cookie")
+          return new Headers({ cookie })
+        })
+      const getSession = (headers: Headers) =>
+        auth.api.getSession({
+          headers,
+          query: { disableCookieCache: true, disableRefresh: true }
+        })
+      const isSignedIn = (address: string, headers: Headers) =>
+        privateOperation(
+          "read fixture session",
+          async () => (await getSession(headers))?.user.email === address
+        )
+      const isSignedOut = (headers: Headers) =>
+        privateOperation(
+          "check revoked session",
+          async () => (await getSession(headers)) === null
+        )
+      await signUp(email)
+      await signUp(unrelatedEmail)
       const seedChanges = sqlite
         .prepare('UPDATE "user" SET emailVerified = ? WHERE email = ?')
         .run(verified ? 1 : 0, email).changes
       expect(Number(seedChanges)).toBe(1)
+      const first = await startSession(email)
+      const second = await startSession(email)
+      const unrelated = await startSession(unrelatedEmail)
+      expect(first.get("cookie") !== second.get("cookie")).toBe(true)
+      expect(await isSignedIn(email, first)).toBe(true)
+      expect(await isSignedIn(email, second)).toBe(true)
+      expect(await isSignedIn(unrelatedEmail, unrelated)).toBe(true)
+      expect(sessionCount(sqlite, email)).toBe(2)
+      expect(sessionCount(sqlite, unrelatedEmail)).toBe(1)
       const acknowledged = await privateOperation("request", async () => {
         const result = await auth.api.requestPasswordReset({ body: { email } })
         const status: unknown = result.status
@@ -175,15 +233,25 @@ test.each([false, true])(
 
       const confirmed = await privateOperation("confirmation", () =>
         guard.runScoped(async () => {
-          const result = await auth.api.resetPassword({
-            body: { token, newPassword }
+          const { response, headers } = await auth.api.resetPassword({
+            body: { token, newPassword },
+            returnHeaders: true
           })
-          const status: unknown = result.status
-          return status === true
+          const status: unknown = response.status
+          return {
+            status: status === true,
+            setsCookie: headers.has("set-cookie")
+          }
         })
       )
-      expect(confirmed).toBe(true)
+      expect(confirmed).toEqual({ status: true, setsCookie: false })
       expect(write).toEqual({ attempts: 1, guarded: true, count: 1 })
+      expect(sessionCount(sqlite, email)).toBe(0)
+      expect(sessionCount(sqlite, unrelatedEmail)).toBe(1)
+      expect(await isSignedOut(first)).toBe(true)
+      expect(await isSignedOut(second)).toBe(true)
+      expect(await isSignedIn(unrelatedEmail, unrelated)).toBe(true)
+      await startSession(unrelatedEmail)
       const unchangedEmailState = await privateOperation(
         "explicit sign in",
         async () => {
