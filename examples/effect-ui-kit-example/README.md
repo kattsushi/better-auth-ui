@@ -171,10 +171,13 @@ instance with an explicit `capturePasswordRecoveryLink` callback and no
 `publicOrigin`. This enables only `POST /api/auth/request-password-reset`.
 The request must be signed out and same-origin, with JSON `email` and
 `redirectTo` fields and the fixed `redirectTo` value `/auth/reset-password`.
-Eligible, missing, and passwordless addresses receive the same acknowledgement.
-Only eligible requests invoke the private, in-process capture callback; keep
-its URL out of logs, traces, and test artifacts. Acknowledgement does not
-confirm delivery, and the fixture sends no mail.
+After a confirmed provider acknowledgement, eligible, missing, and passwordless
+addresses receive the same public `200 {"status":true}` response, even if a
+validated private capture attempt fails. Only eligible requests with valid
+link metadata invoke the private, in-process callback, at most once; keep its
+URL out of logs, traces, and test artifacts. This equivalence applies only to
+the response, not its timing or whether the request always settles. The
+acknowledgement does not confirm delivery, and the fixture sends no mail.
 
 The provider callback, reset page, and completion POST stay unmounted. Default
 startup, Vite, and Neon do not expose the request route. This opt-in is separate

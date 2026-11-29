@@ -203,7 +203,7 @@ it("declines ordinary invalid admission and keeps the landing and completion rou
   )
 })
 
-it("projects a failed private capture as a generic response without diagnostics", async () => {
+it("acknowledges a validated private capture rejection without retry or diagnostics", async () => {
   let captures = 0
   await withFixture(
     {
@@ -220,7 +220,19 @@ it("projects a failed private capture as a generic response without diagnostics"
       const error = vi.spyOn(console, "error").mockImplementation(suppress)
       const warn = vi.spyOn(console, "warn").mockImplementation(suppress)
       try {
-        await expectPublic(await requestReset(origin), 500, failure)
+        await expectPublic(
+          await requestReset(origin, "missing-recovery@example.test"),
+          200,
+          accepted
+        )
+        expect(captures).toBe(0)
+        await expectPublic(
+          await requestReset(origin, fixturePasswordlessRecoveryEmail),
+          200,
+          accepted
+        )
+        expect(captures).toBe(0)
+        await expectPublic(await requestReset(origin), 200, accepted)
       } finally {
         error.mockRestore()
         warn.mockRestore()
