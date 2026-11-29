@@ -1,5 +1,6 @@
 import { Command } from "@effect/ui"
-import { Effect, type Layer, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
+import { AuthSettings } from "./auth-layer"
 
 export const SessionState = Schema.Literals([
   "signedIn",
@@ -12,11 +13,25 @@ export const SignOutOutcome = Schema.Literals(["signedOut", "unconfirmed"])
 export class SessionStatus extends Command.Service<SessionStatus>()(
   "auth/SessionStatus",
   { success: SessionState }
-) {}
+) {
+  /** Use the application client supplied by authLayer. */
+  static readonly layer: Layer.Layer<SessionStatus, never, AuthSettings> =
+    Layer.unwrap(
+      Effect.map(AuthSettings, ({ authClient }) =>
+        sessionStatusLayer(authClient)
+      )
+    )
+}
 
 export class SignOut extends Command.Service<SignOut>()("auth/SignOut", {
   success: SignOutOutcome
-}) {}
+}) {
+  /** Use the application client supplied by authLayer. */
+  static readonly layer: Layer.Layer<SignOut, never, AuthSettings> =
+    Layer.unwrap(
+      Effect.map(AuthSettings, ({ authClient }) => signOutLayer(authClient))
+    )
+}
 
 type RequestOptions = { fetchOptions: { signal: AbortSignal; throw: false } }
 

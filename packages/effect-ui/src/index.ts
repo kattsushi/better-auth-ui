@@ -1,10 +1,11 @@
 import { Command } from "@effect/ui"
-import { Effect, type Layer, Redacted, Schema } from "effect"
+import { Effect, Layer, Redacted, Schema } from "effect"
 import {
   type AuthClient,
   getAuthErrorCode,
   type SignInEmailParams
 } from "@better-auth-ui/core/credentials"
+import { AuthSettings } from "./auth-layer"
 
 export {
   localization,
@@ -84,7 +85,13 @@ export class SignInEmail extends Command.Service<SignInEmail>()(
     },
     success: SignInOutcome
   }
-) {}
+) {
+  /** Use the application client supplied by authLayer. */
+  static readonly layer: Layer.Layer<SignInEmail, never, AuthSettings> =
+    Layer.unwrap(
+      Effect.map(AuthSettings, ({ authClient }) => signInEmailLayer(authClient))
+    )
+}
 
 /** Adapt a vanilla Better Auth client without retaining response or session payloads. */
 export function signInEmailLayer(
