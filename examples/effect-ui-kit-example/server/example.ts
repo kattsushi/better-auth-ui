@@ -410,12 +410,37 @@ export async function startExample(options: {
           link && !session.user.emailVerified
             ? `<a href="${verifyEmailLinkPath}">Verify email by link</a>`
             : ""
-        return new Response(
-          `<!doctype html><html lang="en"><meta charset="utf-8"><title>Account</title><h1>Account</h1>${signOutLink}${verificationLink}${directLink}</html>`,
-          {
-            headers: { ...headers, "Content-Type": "text/html; charset=utf-8" }
+        const links = `${signOutLink}${verificationLink}${directLink}`
+        const plain = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Account</title><h1>Account</h1>${links}</html>`
+        let html = plain
+        if (fixtureMode && options.publicOrigin === undefined) {
+          // Only display fields cross into the local example; never serialize the session.
+          const profile = encodeURIComponent(
+            JSON.stringify({
+              name: session.user.name,
+              email: session.user.email
+            })
+          )
+          const index = await readIndex()
+          const shell = index.replace(
+            /<!-- account-menu:start -->[\s\S]*?<!-- account-menu:end -->/u,
+            '<div id="account-menu"></div>'
+          )
+          if (shell !== index) {
+            const account = shell.replace(
+              /<main id="app"[^>]*><\/main>/u,
+              () => `<main id="app" class="mx-auto grid w-full max-w-xl gap-6 px-4 py-8" data-account-profile="${profile}">
+                <h1 class="font-heading text-2xl font-semibold">Account</h1>
+                <section id="account-user" class="rounded-xl bg-card p-4 ring-1 ring-foreground/10"></section>
+                <div class="flex flex-wrap gap-4 text-sm underline">${links}</div>
+              </main>`
+            )
+            if (account !== shell) html = account
           }
-        )
+        }
+        return new Response(html, {
+          headers: { ...headers, "Content-Type": "text/html; charset=utf-8" }
+        })
       }
       if (path === "/")
         return new Response(null, {

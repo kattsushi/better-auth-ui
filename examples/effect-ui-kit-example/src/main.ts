@@ -12,7 +12,7 @@ import {
 import { BrowserHost } from "@effect/ui/html"
 import { createAuthClient } from "better-auth/client"
 import { emailOTPClient, usernameClient } from "better-auth/client/plugins"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import {
   authRedirectPath,
   fixtureContinuationMeta,
@@ -26,6 +26,9 @@ import { SignOut } from "./components/auth/sign-out"
 import { SignUp } from "./components/auth/sign-up"
 import { VerifyEmailLink } from "./components/auth/verify-email-link"
 import { VerifyEmailOtp } from "./components/auth/verify-email-otp"
+import { UserIdentity } from "./components/user/user-avatar"
+import { UserButton } from "./components/user/user-button"
+import { UserView } from "./components/user/user-view"
 import {
   hasPasswordRecoveryOtpMarker,
   isCleanPage,
@@ -39,6 +42,40 @@ import "./styles.css"
 import "./components/auth/sign-in.css"
 
 const signInPath = "/auth/sign-in"
+const accountPath = "/settings/account"
+
+function mountAccount(root: HTMLElement) {
+  const profile = root.dataset["accountProfile"]
+  const view = root.querySelector<HTMLElement>("#account-user")
+  const menu = document.querySelector<HTMLElement>("#account-menu")
+  if (!profile || !view || !menu) return
+  delete root.dataset["accountProfile"]
+  let input: unknown
+  try {
+    input = JSON.parse(decodeURIComponent(profile))
+  } catch {
+    return
+  }
+  const user = Schema.decodeUnknownOption(UserIdentity)(input)
+  if (Option.isNone(user)) return
+  Effect.runFork(
+    Layer.launch(
+      Layer.merge(
+        BrowserHost.mount(UserView, { user: user.value }, view),
+        BrowserHost.mount(
+          UserButton,
+          {
+            user: user.value,
+            settingsHref: accountPath,
+            signOutHref: "/auth/sign-out",
+            size: "icon"
+          },
+          menu
+        )
+      )
+    )
+  )
+}
 
 function start() {
   const root = document.querySelector<HTMLElement>("#app")
@@ -51,6 +88,11 @@ function start() {
   dark.addEventListener("change", syncTheme)
   const client = createAuthClient()
   const url = new URL(window.location.href)
+  if (url.pathname === accountPath && root.dataset["accountProfile"]) {
+    document.title = "Account · Effect UI Kit Example"
+    mountAccount(root)
+    return
+  }
   const recoveryEnabled = hasPasswordRecoveryOtpMarker(document.head)
   if (url.pathname === passwordRecoveryOtpPath) {
     if (!recoveryEnabled || !isCleanPage(url, passwordRecoveryOtpPath)) return
