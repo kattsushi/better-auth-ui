@@ -202,6 +202,76 @@ it("times out an incomplete body without dispatching it", async () => {
   }
 })
 
+function paddedConfirmation(size: number) {
+  const confirmation = new TextEncoder().encode('{"status":true}')
+  const bytes = new Uint8Array(size).fill(32)
+  bytes.set(confirmation)
+  return bytes
+}
+
+it("accepts a complete provider confirmation at exactly 4 KiB", async () => {
+  const upstream = new Response(paddedConfirmation(4096))
+  const probe = witness(() => upstream)
+  await expectPublic(await probe.run(request()), 200)
+  expect(upstream.body?.locked).toBe(false)
+  expect(probe.sent).toHaveLength(1)
+})
+
+it("cancels a provider body that exceeds 4 KiB across chunks", async () => {
+  const cancel = vi.fn<() => void>()
+  const upstream = new Response(
+    new ReadableStream<Uint8Array>(
+      {
+        start(controller) {
+          controller.enqueue(paddedConfirmation(4096))
+          controller.enqueue(Uint8Array.of(32))
+        },
+        pull(controller) {
+          controller.close()
+        },
+        cancel
+      },
+      { highWaterMark: 0 }
+    )
+  )
+  const probe = witness(() => upstream)
+  await expectPublic(await probe.run(request()), 500)
+  expect(cancel).toHaveBeenCalledTimes(1)
+  expect(upstream.body?.locked).toBe(false)
+  expect(probe.sent).toHaveLength(1)
+})
+
+it("cancels an incomplete provider body at the 2-second read deadline", async () => {
+  vi.useFakeTimers()
+  try {
+    const cancel = vi.fn<() => void>()
+    const upstream = new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"status":'))
+        },
+        cancel
+      })
+    )
+    const probe = witness(() => upstream)
+    const settled = vi.fn<(reply: Response) => void>()
+    const pending = probe.run(request())
+    void pending.then(settled)
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(probe.sent).toHaveLength(1)
+    expect(settled).not.toHaveBeenCalled()
+    expect(cancel).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(settled).toHaveBeenCalledTimes(1)
+    await expectPublic(await pending, 500)
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(upstream.body?.locked).toBe(false)
+    expect(probe.sent).toHaveLength(1)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it("projects non-confirming provider results generically and never retries", async () => {
   const confirmed = { status: true }
   const cases: [number, () => Response][] = [

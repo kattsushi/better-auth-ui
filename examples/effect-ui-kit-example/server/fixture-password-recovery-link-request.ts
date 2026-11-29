@@ -113,9 +113,11 @@ export async function handleFixturePasswordRecoveryLinkRequest(
       reply.redirected ||
       reply.type === "opaqueredirect" ||
       reply.headers.has("Location") ||
-      reply.headers.has("Set-Cookie") ||
-      !isConfirmed(await reply.json())
+      reply.headers.has("Set-Cookie")
     )
+      return failure(500)
+    const replyBody = await readRecoveryBody(reply)
+    if ("status" in replyBody || !isConfirmed(JSON.parse(replyBody.text)))
       return failure(500)
     return Response.json({ status: true }, { headers: privateHeaders })
   } catch {
