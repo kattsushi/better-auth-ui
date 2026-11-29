@@ -4,6 +4,7 @@ import { handleFixturePasswordRecoveryLinkConfirmation } from "../server/fixture
 const origin = "https://fixture.example.test"
 const path = "/api/auth/reset-password"
 const destination = `${origin}${path}`
+const canonicalTarget = { target: path }
 const authCookiePrefix = "better-auth-effect-example"
 const input = {
   token: "  synthetic:value  ",
@@ -34,7 +35,10 @@ function witness(
     get expectedDispatch() {
       return expectedDispatch
     },
-    run: (incoming: Request, target = path) =>
+    run: (
+      incoming: Request,
+      { target }: { target: string | undefined } = canonicalTarget
+    ) =>
       handleFixturePasswordRecoveryLinkConfirmation(incoming, target, {
         origin,
         authCookiePrefix,
@@ -102,10 +106,11 @@ it("requires the canonical original target and POST without URL decorations", as
   const probe = witness()
   for (const [incoming, target] of [
     [request({ method: "GET", body: null }), path],
+    [request(), undefined],
     [request(), `${path}/`],
     [request({}, `${destination}?source=fixture`), path]
   ] as const) {
-    await expectPublic(await probe.run(incoming, target), 404)
+    await expectPublic(await probe.run(incoming, { target }), 404)
     expect(probe.calls).toBe(0)
   }
 })
@@ -226,6 +231,39 @@ it.each(["request", "reply"] as const)(
     } finally {
       vi.useRealTimers()
     }
+  }
+)
+
+it.each([
+  { upstream: 429, expected: 429, pending: true },
+  { upstream: 422, expected: 400, pending: false },
+  { upstream: 200, expected: 500, pending: true }
+])(
+  "discards ineligible reply $upstream without waiting for cleanup",
+  async ({ upstream, expected, pending }) => {
+    let cancels = 0
+    let passedReason = false
+    const stream = new ReadableStream<Uint8Array>({
+      cancel(reason: unknown) {
+        cancels++
+        passedReason = reason !== undefined
+        return pending
+          ? Promise.withResolvers<undefined>().promise
+          : Promise.reject(new Error("Synthetic cancellation failure"))
+      }
+    })
+    const probe = witness(
+      () =>
+        new Response(stream, {
+          status: upstream,
+          headers:
+            upstream === 200 ? { ...jsonHeaders, Location: "/" } : jsonHeaders
+        })
+    )
+    await expectPublic(await probe.run(request()), expected)
+    expect(probe.calls).toBe(1)
+    expect(cancels).toBe(1)
+    expect(passedReason).toBe(false)
   }
 )
 

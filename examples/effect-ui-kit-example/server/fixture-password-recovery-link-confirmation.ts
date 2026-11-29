@@ -21,6 +21,13 @@ const failure = (status: number) =>
     { status, headers: privateHeaders }
   )
 
+function discardReply(reply: Response, status: number) {
+  // The rejected body belongs to the dispatcher; request cleanup without
+  // delaying the fixed public response or surfacing the producer's error.
+  void reply.body?.cancel().catch(() => undefined)
+  return failure(status)
+}
+
 function isJson(headers: Headers) {
   return (
     headers.get("Content-Type")?.split(";", 1)[0]?.trim().toLowerCase() ===
@@ -110,8 +117,9 @@ export async function handleFixturePasswordRecoveryLinkConfirmation(
         signal: request.signal
       })
     )
-    if (reply.status === 429) return failure(429)
-    if (reply.status >= 400 && reply.status < 500) return failure(400)
+    if (reply.status === 429) return discardReply(reply, 429)
+    if (reply.status >= 400 && reply.status < 500)
+      return discardReply(reply, 400)
     if (
       reply.status !== 200 ||
       reply.redirected ||
@@ -120,7 +128,7 @@ export async function handleFixturePasswordRecoveryLinkConfirmation(
       reply.headers.has("Set-Cookie") ||
       !isJson(reply.headers)
     )
-      return failure(500)
+      return discardReply(reply, 500)
 
     const result = await readRecoveryBody(reply, { strictUtf8: true })
     // An unconfirmed result after dispatch cannot establish lack of mutation.
