@@ -143,7 +143,8 @@ const recoveryBodyReadDeadlineMs = 2000
 type BodyRead = { text: string } | { status: 400 | 408 | 413 }
 
 export async function readRecoveryBody(
-  request: Pick<Request, "body" | "bodyUsed">
+  request: Pick<Request, "body" | "bodyUsed">,
+  { strictUtf8 = false }: { strictUtf8?: boolean } = {}
 ): Promise<BodyRead> {
   if (!request.body || request.body.locked || request.bodyUsed)
     return { status: 400 }
@@ -158,9 +159,10 @@ export async function readRecoveryBody(
       const chunk = await reader.read()
       if (chunk.done) {
         state.drained = true
-        return {
-          text: new TextDecoder().decode(buffer.subarray(0, bytes))
-        }
+        const decoder = strictUtf8
+          ? new TextDecoder("utf-8", { fatal: true })
+          : new TextDecoder()
+        return { text: decoder.decode(buffer.subarray(0, bytes)) }
       }
       if (chunk.value.byteLength > recoveryBodyByteLimit - bytes)
         return { status: 413 }
