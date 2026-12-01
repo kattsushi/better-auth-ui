@@ -75,6 +75,32 @@ it("uses Core precedence for app overrides and username plugin fields", async ()
   expect(requests).toBe(0)
 })
 
+it("resolves app-configured fields after plugin fields without leaking across roots", async () => {
+  const fields = [
+    { name: "username", type: "string", label: "Account name" },
+    {
+      name: "themeLabel",
+      type: "string",
+      label: "Theme label",
+      signUp: "above"
+    },
+    {
+      name: "showWelcome",
+      type: "boolean",
+      label: "Show welcome",
+      signUp: true
+    }
+  ] as const
+  const plugin = usernamePlugin()
+  const [configured, other] = await Promise.all([
+    settings({ plugins: [plugin], additionalFields: fields }),
+    settings({ plugins: [plugin] })
+  ])
+  expect(configured.additionalFields).toEqual(fields)
+  expect(other.additionalFields).toEqual(plugin.additionalFields)
+  expect(requests).toBe(0)
+})
+
 it("keeps separately provided root settings isolated", async () => {
   const [spanish, english] = await Promise.all([
     settings({ locale: translated, plugins: [usernamePlugin()] }),

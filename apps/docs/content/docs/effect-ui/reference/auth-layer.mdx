@@ -17,6 +17,7 @@ Import `authLayer`, `AuthSettings`, and the `AuthLayerOptions` type from `@bette
 | `locale` | `en-US` | An imported locale bundle for this root. |
 | `localization` | No overrides | Partial message overrides applied after the selected locale. |
 | `plugins` | `[]` | Better Auth UI plugin descriptors. They contribute metadata, messages, and fields, not server routes. |
+| `additionalFields` | `[]` | App field descriptors. They override plugin descriptors with the same name. The layer does not grant permission to submit a field. |
 
 ## Read the settings
 
@@ -28,7 +29,7 @@ Inside an Effect with the layer provided, `yield* AuthSettings` reads these valu
 | `locale` | The resolved locale bundle, including language tag and direction. |
 | `localization` | The resolved UI messages after app overrides. |
 | `plugins` | The localized plugin descriptors. |
-| `additionalFields` | The resolved field descriptors contributed by those plugins. |
+| `additionalFields` | The resolved app and plugin field descriptors in display order. |
 
 Treat the settings as read-only. Pass only the data a view needs, such as `localization.auth`, not the client or the entire service.
 

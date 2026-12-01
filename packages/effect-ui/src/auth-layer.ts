@@ -28,6 +28,7 @@ export type AuthLayerOptions = Pick<
   "authClient" | "locale" | "localization"
 > & {
   readonly plugins?: readonly PluginInput[]
+  readonly additionalFields?: readonly AdditionalField[]
 }
 
 type AuthSettingsValue = Readonly<
@@ -76,10 +77,16 @@ export function authLayer(
   options: AuthLayerOptions
 ): Layer.Layer<AuthSettings> {
   return Layer.sync(AuthSettings, () => {
+    const {
+      additionalFields: appFields,
+      plugins: appPlugins,
+      ...config
+    } = options
     const { authClient, locale, localization, plugins, additionalFields } =
       resolveAuthConfig({
-        ...options,
-        plugins: options.plugins?.map(normalizePlugin) ?? []
+        ...config,
+        plugins: appPlugins?.map((plugin) => normalizePlugin(plugin)) ?? [],
+        ...(appFields && { additionalFields: [...appFields] })
       })
     return {
       authClient,
