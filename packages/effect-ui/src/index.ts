@@ -39,12 +39,18 @@ export {
 
 export {
   ResetPassword,
+  ResetPasswordDetailed,
+  ResetPasswordDetailedOutcome,
+  resetPasswordDetailedLayer,
   ResetPasswordOutcome,
   resetPasswordLayer
 } from "./reset-password"
 
 export {
   ResetPasswordOtp,
+  ResetPasswordOtpDetailed,
+  ResetPasswordOtpDetailedOutcome,
+  resetPasswordOtpDetailedLayer,
   ResetPasswordOtpOutcome,
   resetPasswordOtpLayer
 } from "./reset-password-otp"

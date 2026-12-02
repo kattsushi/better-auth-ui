@@ -1,18 +1,50 @@
+import { isPasswordCompromisedError } from "@better-auth-ui/core"
 import { Command } from "@effect/ui"
 import { Effect, type Layer, Redacted, Schema } from "effect"
 
 export const ResetPasswordOutcome = Schema.Literals(["reset", "unconfirmed"])
 
+export const ResetPasswordDetailedOutcome = Schema.Literals([
+  ...ResetPasswordOutcome.literals,
+  "passwordCompromised"
+])
+
+const args = {
+  token: Schema.Redacted(Schema.String),
+  newPassword: Schema.Redacted(Schema.String)
+}
+
 export class ResetPassword extends Command.Service<ResetPassword>()(
   "auth/ResetPassword",
-  {
-    args: {
-      token: Schema.Redacted(Schema.String),
-      newPassword: Schema.Redacted(Schema.String)
-    },
-    success: ResetPasswordOutcome
-  }
+  { args, success: ResetPasswordOutcome }
 ) {}
+
+export class ResetPasswordDetailed extends Command.Service<ResetPasswordDetailed>()(
+  "auth/ResetPasswordDetailed",
+  { args, success: ResetPasswordDetailedOutcome }
+) {}
+
+function isNonRedirectBadRequest(error: object) {
+  return (
+    (!("status" in error) || error.status === 400) &&
+    !("redirect" in error && error.redirect)
+  )
+}
+
+/** @internal Classify only a returned reset write error, never a success envelope. */
+export function isCompromisedResetWrite(
+  data: unknown,
+  error: unknown
+): boolean {
+  if (data !== null || error === null || typeof error !== "object") return false
+  const nested = "error" in error ? error.error : undefined
+  return (
+    isNonRedirectBadRequest(error) &&
+    (!(nested && typeof nested === "object") ||
+      isNonRedirectBadRequest(nested)) &&
+    isPasswordCompromisedError(error)
+  )
+}
 
 function isConfirmed(data: unknown) {
   return (
@@ -59,22 +91,41 @@ type ResetClient = {
 export function resetPasswordLayer(
   client: ResetClient
 ): Layer.Layer<ResetPassword> {
-  return ResetPassword.toLayer(({ token, newPassword }) =>
-    Effect.tryPromise(
-      async (signal): Promise<typeof ResetPasswordOutcome.Type> => {
-        const opaqueToken = Redacted.value(token)
-        const password = Redacted.value(newPassword)
-        if (!opaqueToken.trim() || !password) return "unconfirmed"
-
-        signal.throwIfAborted()
-        const { data, error } = await client.resetPassword({
-          token: opaqueToken,
-          newPassword: password,
-          fetchOptions: requestOptions(signal)
-        })
-        signal.throwIfAborted()
-        return error === null && isConfirmed(data) ? "reset" : "unconfirmed"
-      }
-    ).pipe(Effect.orElseSucceed(() => "unconfirmed" as const))
+  return ResetPassword.toLayer((input) =>
+    resetPassword(client, input).pipe(
+      Effect.map((outcome) => (outcome === "reset" ? "reset" : "unconfirmed"))
+    )
   )
+}
+
+/** Opt in to the sanitized rejection from the same link reset write. */
+export function resetPasswordDetailedLayer(
+  client: ResetClient
+): Layer.Layer<ResetPasswordDetailed> {
+  return ResetPasswordDetailed.toLayer((input) => resetPassword(client, input))
+}
+
+function resetPassword(
+  client: ResetClient,
+  { token, newPassword }: Command.ArgsOf<typeof args>
+) {
+  return Effect.tryPromise(
+    async (signal): Promise<typeof ResetPasswordDetailedOutcome.Type> => {
+      const opaqueToken = Redacted.value(token)
+      const password = Redacted.value(newPassword)
+      if (!opaqueToken.trim() || !password) return "unconfirmed"
+
+      signal.throwIfAborted()
+      const { data, error } = await client.resetPassword({
+        token: opaqueToken,
+        newPassword: password,
+        fetchOptions: requestOptions(signal)
+      })
+      signal.throwIfAborted()
+      if (error === null && isConfirmed(data)) return "reset"
+      return isCompromisedResetWrite(data, error)
+        ? "passwordCompromised"
+        : "unconfirmed"
+    }
+  ).pipe(Effect.orElseSucceed(() => "unconfirmed" as const))
 }
