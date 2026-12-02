@@ -1,11 +1,9 @@
-// Effectcn Installation source: https://www.effectcn.com/components/separator.md
-
 import {
   Separator as KitSeparator,
   type SeparatorElement,
   type SeparatorProps
 } from "@effect/ui-kit"
-import { cn } from "../lib/cn"
+import { cn } from "#lib/cn"
 
 const base =
   "shrink-0 data-[orientation=horizontal]:w-full data-[orientation=vertical]:self-stretch"

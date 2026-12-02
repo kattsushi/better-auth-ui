@@ -9,16 +9,16 @@ import { Command, UiSchema } from "@effect/ui"
 import { Html, HtmlCommand } from "@effect/ui/html"
 import { Checkbox, Field } from "@effect/ui-kit"
 import { Match, Redacted, Schema } from "effect"
-import { Button } from "../ui/button"
+import { Button } from "#ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card"
-import { CheckboxIndicator, CheckboxLabel, CheckboxRoot } from "../ui/checkbox"
+import { CheckboxIndicator, CheckboxLabel, CheckboxRoot } from "#ui/checkbox"
 import {
   FieldError as renderFieldIssue,
   FieldLabel,
   FieldRoot
-} from "../ui/field"
-import { InputGroup } from "../ui/input"
-import { Separator } from "../ui/separator"
+} from "#ui/field"
+import { InputGroup } from "#ui/input"
+import { Separator } from "#ui/separator"
 
 export const SignInMessage = UiSchema.TaggedEnum({
   Submitted: {

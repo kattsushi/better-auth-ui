@@ -7,14 +7,14 @@ import { Command, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
 import { Field } from "@effect/ui-kit"
 import { Redacted, Schema } from "effect"
-import { Button } from "../ui/button"
+import { Button } from "#ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card"
 import {
   FieldError as renderFieldIssue,
   FieldLabel,
   FieldRoot
-} from "../ui/field"
-import { InputGroup } from "../ui/input"
+} from "#ui/field"
+import { InputGroup } from "#ui/input"
 
 export const SignUpMessage = UiSchema.TaggedEnum({
   Submitted: {

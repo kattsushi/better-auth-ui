@@ -16,25 +16,31 @@ printf '%s\n' '@import "tailwindcss";' '@import "./styles/registry/tokens.css";'
 (cd "$consumer" && bun --no-env-file install --ignore-scripts)
 
 item=${1:-}
+(cd "$app" && node scripts/build-registry.ts --local "$consumer/registry")
 if [[ -z "$item" || "$item" == --auth ]]; then
   name=sign-in
   if [[ "$item" == --auth ]]; then name=auth-view; fi
-  (cd "$app" && node scripts/build-registry.ts --local "$consumer/registry")
   item="$consumer/registry/$name.json"
 fi
 (cd "$app" && bun --no-env-file x --no-install shadcn add "$item" --cwd "$consumer" --yes)
 component="$consumer/src/components/auth/sign-in.ts"
 style="$consumer/src/components/auth/sign-in.css"
 sdk="$consumer/node_modules/@better-auth-ui/effect-ui/src/index.ts"
-cmp "$app/src/components/auth/sign-in.ts" "$component"
-cmp "$app/src/components/auth/sign-in.css" "$style"
-for primitive in card button field input checkbox separator; do
-  cmp "$app/src/components/ui/$primitive.ts" "$consumer/src/components/ui/$primitive.ts"
-done
-cmp "$app/src/components/lib/cn.ts" "$consumer/src/components/lib/cn.ts"
-for sheet in tokens nova; do
-  cmp "$app/src/styles/registry/$sheet.css" "$consumer/src/styles/registry/$sheet.css"
-done
+node --input-type=module - "$consumer" <<'JS'
+import assert from "node:assert/strict"
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
+
+const consumer = process.argv[2]
+for (const name of ["sign-in", "card", "button", "field", "input", "checkbox", "separator", "cn", "nova"]) {
+  const item = JSON.parse(await readFile(join(consumer, "registry", name + ".json"), "utf8"))
+  assert.ok(item.files.length > 0, name)
+  for (const file of item.files) {
+    assert.ok(file.target.startsWith("~/src/"), file.target)
+    assert.equal(await readFile(join(consumer, file.target.slice(2)), "utf8"), file.content, file.target)
+  }
+}
+JS
 if [[ "$item" == */auth-view.json ]]; then
   cmp "$app/src/components/auth/auth.ts" "$consumer/src/components/auth/auth.ts"
   test ! -e "$consumer/src/components/auth/sign-out.ts"

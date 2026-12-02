@@ -1,11 +1,9 @@
-// Effectcn Installation source: https://www.effectcn.com/components/button.md
-
 import {
   Button as KitButton,
   type ButtonElement,
   type ButtonProps
 } from "@effect/ui-kit"
-import { cn } from "../lib/cn"
+import { cn } from "#lib/cn"
 
 const base =
   "inline-flex h-8.5 shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent px-3.5 " +

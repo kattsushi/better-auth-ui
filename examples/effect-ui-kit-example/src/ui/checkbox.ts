@@ -1,9 +1,7 @@
-// Effectcn Installation source: https://www.effectcn.com/components/checkbox.md
-
 import type { Component } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
 import type { Checkbox } from "@effect/ui-kit"
-import { cn } from "../lib/cn"
+import { cn } from "#lib/cn"
 
 type CheckboxParts = Component.Headless.Parts<typeof Checkbox>
 

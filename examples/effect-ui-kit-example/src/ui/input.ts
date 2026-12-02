@@ -1,12 +1,10 @@
-// Effectcn Installation source: https://www.effectcn.com/components/input.md
-
 import type { Html } from "@effect/ui/html"
 import {
   Input as KitInput,
   type InputElement,
   type InputProps
 } from "@effect/ui-kit"
-import { cn } from "../lib/cn"
+import { cn } from "#lib/cn"
 
 const base =
   "block h-8.5 w-full min-w-0 rounded-md border border-input bg-background px-3 text-[13px] text-foreground shadow-sm outline-none " +

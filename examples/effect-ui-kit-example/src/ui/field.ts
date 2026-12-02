@@ -1,9 +1,7 @@
-// Effectcn Installation source: https://www.effectcn.com/components/field.md
-
 import type { Component } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
 import type { Field } from "@effect/ui-kit"
-import { cn } from "../lib/cn"
+import { cn } from "#lib/cn"
 
 /** What the kit's `Field` hands its `view` closure. */
 export type FieldParts = Component.Headless.Parts<typeof Field>

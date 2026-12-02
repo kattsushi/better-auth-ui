@@ -3,10 +3,10 @@ import { Command, Renderer, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
 import { Field } from "@effect/ui-kit"
 import { Effect, Option, Redacted, Schema } from "effect"
-import { Button } from "../ui/button"
+import { Button } from "#ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card"
-import { FieldError as FieldIssue, FieldLabel, FieldRoot } from "../ui/field"
-import { InputGroup, inputVariants } from "../ui/input"
+import { FieldError as FieldIssue, FieldLabel, FieldRoot } from "#ui/field"
+import { InputGroup, inputVariants } from "#ui/input"
 
 const submitOutcome = Schema.Literals(["invalid", "unconfirmed", "reset"])
 const passwordRef = Html.ref("ResetPasswordNewPassword", "input")

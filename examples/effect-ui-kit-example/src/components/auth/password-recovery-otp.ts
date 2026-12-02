@@ -9,10 +9,10 @@ import { Command, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
 import { Field } from "@effect/ui-kit"
 import { Redacted, Schema } from "effect"
-import { Button } from "../ui/button"
+import { Button } from "#ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card"
-import { FieldLabel, FieldRoot } from "../ui/field"
-import { InputGroup, inputVariants } from "../ui/input"
+import { FieldLabel, FieldRoot } from "#ui/field"
+import { InputGroup, inputVariants } from "#ui/input"
 
 const privateText = Schema.Redacted(Schema.String)
 export const PasswordRecoveryOtpMessage = UiSchema.TaggedEnum({

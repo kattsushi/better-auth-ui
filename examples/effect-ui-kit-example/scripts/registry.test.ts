@@ -30,6 +30,12 @@ await test("Auth and standalone items build from src alone with exact dependenci
         join(example, "src/components"),
         { recursive: true }
       ),
+      cp(new URL("../src/ui/", import.meta.url), join(example, "src/ui"), {
+        recursive: true
+      }),
+      cp(new URL("../src/lib/", import.meta.url), join(example, "src/lib"), {
+        recursive: true
+      }),
       cp(
         new URL("../src/styles/registry/", import.meta.url),
         join(example, "src/styles/registry"),
@@ -86,10 +92,16 @@ await test("Auth and standalone items build from src alone with exact dependenci
       ["~/src/components/lib/cn.ts"]
     )
     const toaster = await read("toaster")
-    assert.deepEqual(toaster.registryDependencies, [join(output, "nova.json")])
+    assert.deepEqual(toaster.registryDependencies, [
+      join(output, "nova.json"),
+      join(output, "cn.json")
+    ])
     assert.deepEqual(
       toaster.files.map(({ path, target }) => [path, target]),
-      [["ui/toaster.ts", "~/src/components/ui/toaster.ts"]]
+      [
+        ["ui/toaster.ts", "~/src/components/ui/toaster.ts"],
+        ["ui/toast-visual.ts", "~/src/components/ui/toast-visual.ts"]
+      ]
     )
     const errorToaster = await read("error-toaster")
     assert.deepEqual(errorToaster.registryDependencies, [
@@ -229,19 +241,36 @@ await test("Auth and standalone items build from src alone with exact dependenci
       (await readdir(output)).sort(),
       names.map((name) => `${name}.json`).sort()
     )
+    const sourcePaths = new Map([
+      ...["button", "field", "input", "checkbox", "separator"].map(
+        (name) => [`src/components/ui/${name}.ts`, `src/ui/${name}.ts`] as const
+      ),
+      ["src/components/ui/toast-visual.ts", "src/ui/toast.ts"],
+      ["src/components/lib/cn.ts", "src/lib/cn.ts"]
+    ])
+    const projectSource = (content: string) =>
+      content
+        .replaceAll(/\bfrom "#ui\/toast"/gu, 'from "./toast-visual"')
+        .replaceAll(/\bfrom "#((?:ui|lib)\/[\w/-]+)"/gu, 'from "../$1"')
     const targets = new Set<string>()
     for (const name of names) {
       for (const { target, content } of (await read(name)).files) {
         assert.ok(target.startsWith("~/src/"), target)
         assert.ok(!targets.has(target), `Duplicate install target: ${target}`)
         targets.add(target)
+        const destination = target.slice(2)
         assert.equal(
           content,
-          await readFile(join(example, target.slice(2)), "utf8")
+          projectSource(
+            await readFile(
+              join(example, sourcePaths.get(destination) ?? destination),
+              "utf8"
+            )
+          )
         )
       }
     }
-    assert.equal(targets.size, 26)
+    assert.equal(targets.size, 27)
   } finally {
     await rm(scratch, { recursive: true })
   }

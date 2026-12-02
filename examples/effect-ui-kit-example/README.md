@@ -79,12 +79,21 @@ through external instrumentation.
 
 ## Registry source and installation
 
-Edit published components in `src/components/` and Nova styles in
-`src/styles/registry/`. The example, Storybook, and registry builder all use
-those files directly. There is no reinstall step after editing. The Auth item
-pulls in Sign In, its primitives, the class helper, and editable Nova CSS.
-`src/styles.css` imports the semantic tokens and palette. Set `data-mode` on
-the document root to select light or dark independently of the palette.
+Edit Auth components in `src/components/` and Nova styles in
+`src/styles/registry/`. Reinstall the six upstream primitives in this example
+with the configured EffectCN namespace:
+
+```bash
+bun --no-env-file x shadcn@4.23.1 add @effectcn/button @effectcn/field @effectcn/input @effectcn/checkbox @effectcn/separator @effectcn/toast --yes --overwrite
+```
+
+The CLI installs the primitives in `src/ui/`, including Input's generic
+InputGroup, and supplies `src/lib/cn.ts` and a separate EffectCN stylesheet.
+The active `src/styles.css` still applies the Nova tokens and palette;
+`data-mode` controls light and dark independently of the palette. Card, Auth
+and the toast provider adapters remain app-owned. Both existing registry
+namespaces still install the same public items with relative imports and the
+original destinations, without requiring EffectCN aliases in the consumer.
 
 Generate a local registry from this directory. Install into a separate
 consumer that supplies the private Effect UI SDK. Sign Out is standalone;
@@ -125,7 +134,13 @@ Build the local registry as above, then install the optional auth toast adapter 
 bun --no-env-file x --no-install shadcn add /absolute/path/to/registry/error-toaster.json --yes
 ```
 
-The adapter installs the Nova-styled `Toaster` and the Nova CSS. For non-auth notifications, install `toaster.json` instead. Mount one `Toaster` at the application root. If using `ErrorToaster`, mount it inside that root with a localized `signUpRejected` message. It reacts only to the payload-free `SignUpRejected` UI signal; it does not subscribe to your auth client. Installing these items does not change what Auth installs or move any inline validation messages.
+The adapter installs the `Toaster` provider, the EffectCN toast visual, its
+`cn` dependency, and the Nova CSS. For non-auth notifications, install
+`toaster.json` instead. Mount one `Toaster` at the application root. If using
+`ErrorToaster`, mount it inside that root with a localized `signUpRejected`
+message. It reacts only to the payload-free `SignUpRejected` UI signal; it does
+not subscribe to your auth client. Installing these items does not change what
+Auth installs or move any inline validation messages.
 
 ### Verify Email Link
 

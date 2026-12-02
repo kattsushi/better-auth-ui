@@ -7,9 +7,9 @@ import {
 import { Command, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
 import { Redacted, Schema } from "effect"
-import { Button } from "../ui/button"
+import { Button } from "#ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card"
-import { inputVariants } from "../ui/input"
+import { inputVariants } from "#ui/input"
 
 export const VerifyEmailOtpMessage = UiSchema.TaggedEnum({
   RequestedCode: {},

@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { isAbsolute, join } from "node:path"
+import { isAbsolute, join, posix } from "node:path"
 import { parseArgs } from "node:util"
 
 const example = new URL("../", import.meta.url)
@@ -28,8 +28,12 @@ const kit = [
 type Item = {
   readonly name: string
   readonly title: string
-  // Keep the public file label stable; source and install target share the src path.
-  readonly files: readonly (readonly [path: string, source: `src/${string}`])[]
+  // Keep public file labels and old consumer paths stable when a source moves.
+  readonly files: readonly (readonly [
+    path: string,
+    source: `src/${string}`,
+    legacyTarget?: `src/${string}`
+  ])[]
   readonly dependencies?: readonly string[]
   readonly items?: readonly string[]
   readonly type?: "registry:ui" | "registry:style"
@@ -43,12 +47,33 @@ const primitives = [
   "separator"
 ] as const
 
+const legacyAliasTargets = new Map([
+  ...primitives.map(
+    (name) => [`#ui/${name}`, `src/components/ui/${name}`] as const
+  ),
+  ["#ui/toast", "src/components/ui/toast-visual"],
+  ["#lib/cn", "src/components/lib/cn"]
+])
+
+// Older install URLs work without package imports or an EffectCN namespace.
+function projectLegacyImports(content: string, target: string) {
+  return content.replaceAll(
+    /\bfrom "(#(?:ui|lib)\/[\w/-]+)"/gu,
+    (_, name: string) => {
+      const destination = legacyAliasTargets.get(name)
+      if (!destination) throw new Error(`No legacy install path for ${name}`)
+      const relative = posix.relative(posix.dirname(target), destination)
+      return `from "${relative.startsWith(".") ? relative : `./${relative}`}"`
+    }
+  )
+}
+
 const items: readonly Item[] = [
   {
     name: "cn",
     title: "Tailwind class merging",
     dependencies: ["tailwind-merge@3.4.0"],
-    files: [["lib/cn.ts", "src/components/lib/cn.ts"]]
+    files: [["lib/cn.ts", "src/lib/cn.ts", "src/components/lib/cn.ts"]]
   },
   ...primitives.map((name): Item => ({
     name,
@@ -56,7 +81,9 @@ const items: readonly Item[] = [
     type: "registry:ui",
     dependencies: kit,
     items: ["cn"],
-    files: [[`ui/${name}.ts`, `src/components/ui/${name}.ts`]]
+    files: [
+      [`ui/${name}.ts`, `src/ui/${name}.ts`, `src/components/ui/${name}.ts`]
+    ]
   })),
   {
     name: "nova",
@@ -79,8 +106,15 @@ const items: readonly Item[] = [
     title: "Toaster",
     type: "registry:ui",
     dependencies: kit,
-    items: ["nova"],
-    files: [["ui/toaster.ts", "src/components/ui/toaster.ts"]]
+    items: ["nova", "cn"],
+    files: [
+      ["ui/toaster.ts", "src/components/ui/toaster.ts"],
+      [
+        "ui/toast-visual.ts",
+        "src/ui/toast.ts",
+        "src/components/ui/toast-visual.ts"
+      ]
+    ]
   },
   {
     name: "error-toaster",
@@ -195,12 +229,17 @@ await Promise.all(
 )
 for (const item of items) {
   const files = await Promise.all(
-    item.files.map(async ([path, source]) => ({
-      path,
-      type: "registry:file",
-      target: `~/${source}`,
-      content: await readFile(new URL(source, example), "utf8")
-    }))
+    item.files.map(async ([path, source, legacyTarget = source]) => {
+      const content = await readFile(new URL(source, example), "utf8")
+      return {
+        path,
+        type: "registry:file",
+        target: `~/${legacyTarget}`,
+        content: source.endsWith(".ts")
+          ? projectLegacyImports(content, legacyTarget)
+          : content
+      }
+    })
   )
   const content = `${JSON.stringify(
     {

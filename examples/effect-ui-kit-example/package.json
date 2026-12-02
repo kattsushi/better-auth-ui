@@ -2,6 +2,10 @@
   "name": "effect-ui-kit-example",
   "private": true,
   "type": "module",
+  "imports": {
+    "#ui/*": "./src/ui/*.ts",
+    "#lib/*": "./src/lib/*.ts"
+  },
   "scripts": {
     "test": "bun --no-env-file run test:registry && vitest run",
     "typecheck": "tsc --noEmit",
@@ -74,8 +78,9 @@
           "{projectRoot}/scripts/build-registry.ts",
           "{workspaceRoot}/bun.lock",
           "{projectRoot}/src/components/auth/**/*",
-          "{projectRoot}/src/components/lib/**/*",
           "{projectRoot}/src/components/ui/**/*",
+          "{projectRoot}/src/ui/**/*",
+          "{projectRoot}/src/lib/**/*",
           "{projectRoot}/src/styles/registry/**/*",
           "sharedGlobals"
         ],

@@ -5,15 +5,18 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "src/styles.css",
+    "css": "src/styles/effectcn.css",
     "baseColor": "neutral",
     "cssVariables": true
   },
   "aliases": {
-    "components": "@/components",
-    "ui": "@/components/ui",
-    "utils": "@/lib/utils",
-    "lib": "@/lib",
+    "components": "#ui",
+    "ui": "#ui",
+    "utils": "#lib/cn",
+    "lib": "#lib",
     "hooks": "@/hooks"
+  },
+  "registries": {
+    "@effectcn": "https://www.effectcn.com/r/{name}.json"
   }
 }
