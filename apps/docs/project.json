@@ -15,14 +15,14 @@
         "email",
         "type-tables",
         {
-          "projects": ["effect-ui-kit-example"],
+          "projects": ["effectcn-example"],
           "target": "storybook:docs:build"
         },
         {
           "projects": [
             "start-shadcn-example",
             "start-solid-zaidan-example",
-            "effect-ui-kit-example"
+            "effectcn-example"
           ],
           "target": "registry:build"
         }
@@ -42,14 +42,14 @@
         "build-storybook-shadcn",
         "build-storybook-zaidan",
         {
-          "projects": ["effect-ui-kit-example"],
+          "projects": ["effectcn-example"],
           "target": "storybook:docs:build"
         },
         {
           "projects": [
             "start-shadcn-example",
             "start-solid-zaidan-example",
-            "effect-ui-kit-example"
+            "effectcn-example"
           ],
           "target": "registry:build"
         }

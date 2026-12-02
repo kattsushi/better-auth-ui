@@ -1,6 +1,6 @@
-# Effect UI Kit Example
+# EffectCN Example
 
-Run `bun nx run effect-ui-kit-example:dev` and open the [example home](http://127.0.0.1:3100/). The account menus in the header and center offer Sign In, Sign Up in fixture mode, and System, Light, and Dark theme controls. The two controls share the same local preference. The home does not redirect signed-out visitors; [Sign In](http://127.0.0.1:3100/auth/sign-in) remains directly available.
+Run `bun nx run effectcn-example:dev` and open the [example home](http://127.0.0.1:3100/). The account menus in the header and center offer Sign In, Sign Up in fixture mode, and System, Light, and Dark theme controls. The two controls share the same local preference. The home does not redirect signed-out visitors; [Sign In](http://127.0.0.1:3100/auth/sign-in) remains directly available.
 
 The default Node 26 runtime starts a fresh in-memory SQLite database and seeds the synthetic account from `server/example.ts`. Restarting drops it. No Neon or provider is contacted.
 
@@ -211,8 +211,8 @@ From the repository root, build the example and run the separate HTTP and
 real Chromium proofs without Playwright debugging, tracing, or recording:
 
 ```bash
-bun nx run effect-ui-kit-example:build
-bun nx run effect-ui-kit-example:test:browser -- tests/password-recovery.fixture.browser.test.ts tests/password-recovery-otp.browser.test.ts
+bun nx run effectcn-example:build
+bun nx run effectcn-example:test:browser -- tests/password-recovery.fixture.browser.test.ts tests/password-recovery-otp.browser.test.ts
 ```
 
 ### Private password recovery link request fixture
@@ -261,7 +261,7 @@ confirmed success. The app owns navigation and can supply a trusted
 
 ## Inspect the synthetic example
 
-The normal `dev` command displays Effect UI DevTools when using the disposable fixture. It is also available explicitly via `bun nx run effect-ui-kit-example:dev:inspect`. To start fixture development without the inspector, run `node server/run.ts --dev --no-inspect` from this directory. The loopback MCP endpoint is `http://127.0.0.1:4781/mcp`. Dispatch is disabled; the inspector refuses Neon mode. Run `CHROMIUM_PATH=/usr/bin/chromium node scripts/check-inspector.ts` from this directory to check the transition without printing Model payloads. Skip `CHROMIUM_PATH` to use Playwright's installed Chromium.
+The normal `dev` command displays Effect UI DevTools when using the disposable fixture. It is also available explicitly via `bun nx run effectcn-example:dev:inspect`. To start fixture development without the inspector, run `node server/run.ts --dev --no-inspect` from this directory. The loopback MCP endpoint is `http://127.0.0.1:4781/mcp`. Dispatch is disabled; the inspector refuses Neon mode. Run `CHROMIUM_PATH=/usr/bin/chromium node scripts/check-inspector.ts` from this directory to check the transition without printing Model payloads. Skip `CHROMIUM_PATH` to use Playwright's installed Chromium.
 
 ## Use an explicitly approved Neon database
 
@@ -270,22 +270,22 @@ Have the database owner verify the actual Neon project, branch and endpoint IDs 
 | Example | Private local file | Variables |
 | --- | --- | --- |
 | shadcn React | `.dev.vars` in `examples/start-shadcn-example` | `DATABASE_URL`, `BETTER_AUTH_SECRET`. Cloudflare/Vite declares only their names in local serve; it resolves values as Worker secrets. |
-| Effect UI Kit | `neon.local.env` in this directory | `AUTH_DATABASE=neon`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `NEON_APPROVED_HOST`, `NEON_APPROVED_DATABASE`. Node loads the explicit file, not Vite. |
+| EffectCN | `neon.local.env` in this directory | `AUTH_DATABASE=neon`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `NEON_APPROVED_HOST`, `NEON_APPROVED_DATABASE`. Node loads the explicit file, not Vite. |
 
-Use distinct session secrets and fresh browser contexts for the two examples. Neither file nor its values belongs in commits or reports. Before starting React, the owner must confirm the URL in its private config matches the approved destination. For Effect UI Kit use `node --env-file=neon.local.env server/run.ts --dev`. It checks the exact approved host and database before connecting, then reads only schema metadata and lists any missing columns. It never migrates or seeds Neon. No sign-up or non-credential auth endpoints are exposed.
+Use distinct session secrets and fresh browser contexts for the two examples. Neither file nor its values belongs in commits or reports. Before starting React, the owner must confirm the URL in its private config matches the approved destination. For EffectCN use `node --env-file=neon.local.env server/run.ts --dev`. It checks the exact approved host and database before connecting, then reads only schema metadata and lists any missing columns. It never migrates or seeds Neon. No sign-up or non-credential auth endpoints are exposed.
 
 ## Verify
 
 ```bash
-bun nx run effect-ui-kit-example:build
-bun nx run effect-ui-kit-example:test
-bun nx run effect-ui-kit-example:test:browser
-bun nx run effect-ui-kit-example:storybook
+bun nx run effectcn-example:build
+bun nx run effectcn-example:test
+bun nx run effectcn-example:test:browser
+bun nx run effectcn-example:storybook
 ```
 
 The normal `test` target checks that registry JSON can be built from `src/`
 alone and that its contents and install graph match the sources. For that
-check alone, use `bun nx run effect-ui-kit-example:test:registry`. To verify a
+check alone, use `bun nx run effectcn-example:test:registry`. To verify a
 real pinned shadcn install in a temporary consumer, build the SDK and Core,
 then run `bash examples/effect-ui-kit-example/scripts/check-registry.sh` from
 the repository root. Pass `--auth` to test Auth instead of standalone Sign In.

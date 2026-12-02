@@ -80,7 +80,7 @@ function start() {
   })
   if (home) return
   if (url.pathname === accountPath) {
-    document.title = "Account · Effect UI Kit Example"
+    document.title = "Account · EffectCN Example"
     const profile = root.querySelector<HTMLElement>("#account-user")
     if (user && profile)
       Effect.runFork(
@@ -94,7 +94,7 @@ function start() {
   const recoveryEnabled = hasPasswordRecoveryOtpMarker(document.head)
   if (url.pathname === passwordRecoveryOtpPath) {
     if (!recoveryEnabled || !isCleanPage(url, passwordRecoveryOtpPath)) return
-    document.title = "Password Recovery · Effect UI Kit Example"
+    document.title = "Password Recovery · EffectCN Example"
     root.className = "grid min-h-svh place-items-center px-4"
     const recovery = createAuthClient({ plugins: [emailOTPClient()] })
     const app = BrowserHost.mount(
@@ -120,7 +120,7 @@ function start() {
   if (url.pathname === verifyEmailLinkPath) {
     const status = readVerifyEmailLinkStatus(document.head)
     if (!status || url.search || url.hash) return
-    document.title = "Verify Email · Effect UI Kit Example"
+    document.title = "Verify Email · EffectCN Example"
     root.className = "grid min-h-svh place-items-center px-4"
     const app = BrowserHost.mount(VerifyEmailLink, { status }, root).pipe(
       Layer.provide(sendVerificationEmailLayer(client))
@@ -129,7 +129,7 @@ function start() {
     return
   }
   if (url.pathname === authRedirectPath) {
-    document.title = "Auth Redirect · Effect UI Kit Example"
+    document.title = "Auth Redirect · EffectCN Example"
     root.className = "grid min-h-svh place-items-center"
     const app = BrowserHost.mount(AuthRedirect, {}, root, {
       onEmit: ({ _tag }) => {
@@ -140,7 +140,7 @@ function start() {
     return
   }
   if (url.pathname === "/auth/sign-out") {
-    document.title = "Sign Out · Effect UI Kit Example"
+    document.title = "Sign Out · EffectCN Example"
     const button = document.createElement("button")
     button.type = "button"
     button.textContent = "Sign Out"
@@ -164,7 +164,7 @@ function start() {
   }
   if (url.pathname === "/auth/verify-email") {
     if (!fixtureEnabled) return
-    document.title = "Verify Email · Effect UI Kit Example"
+    document.title = "Verify Email · EffectCN Example"
     root.className = "grid min-h-svh place-items-center px-4"
     const verification = createAuthClient({ plugins: [emailOTPClient()] })
     const app = BrowserHost.mount(VerifyEmailOtp, {}, root, {
@@ -184,7 +184,7 @@ function start() {
   }
   if (url.pathname === "/auth/sign-up") {
     if (!fixtureEnabled) return
-    document.title = "Sign Up · Effect UI Kit Example"
+    document.title = "Sign Up · EffectCN Example"
     root.className = "grid min-h-svh place-items-center px-4"
     const registration = createAuthClient({ plugins: [usernameClient()] })
     const app = BrowserHost.mount(

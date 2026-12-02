@@ -36,7 +36,7 @@ async function rpc(method: string, params: object) {
 const [hello, transport] = await rpc("initialize", {
   protocolVersion: "2025-03-26",
   capabilities: {},
-  clientInfo: { name: "effect-ui-kit-example-check", version: "1" }
+  clientInfo: { name: "effectcn-example-check", version: "1" }
 })
 const binding = transport.get("mcp-session-id")
 const version = hello["protocolVersion"]
