@@ -23,7 +23,14 @@ export {
 } from "./session"
 
 export { AuthSettings, type AuthLayerOptions, authLayer } from "./auth-layer"
-export { SignUpEmail, SignUpOutcome, signUpEmailLayer } from "./sign-up-email"
+export {
+  SignUpEmail,
+  SignUpEmailDetailed,
+  SignUpEmailDetailedOutcome,
+  SignUpOutcome,
+  signUpEmailDetailedLayer,
+  signUpEmailLayer
+} from "./sign-up-email"
 
 export {
   RequestPasswordReset,

@@ -1,3 +1,4 @@
+import { isPasswordCompromisedError } from "@better-auth-ui/core"
 import { Command } from "@effect/ui"
 import { Effect, type Layer, Redacted, Schema } from "effect"
 
@@ -7,17 +8,26 @@ export const SignUpOutcome = Schema.Union([
   Schema.Struct({ _tag: Schema.Literal("Unconfirmed") })
 ])
 
+export const SignUpEmailDetailedOutcome = Schema.Union([
+  SignUpOutcome,
+  Schema.Struct({ _tag: Schema.Literal("PasswordCompromised") })
+])
+
+const signUpInput = Schema.Struct({
+  name: Schema.Redacted(Schema.String),
+  email: Schema.Redacted(Schema.String),
+  username: Schema.Redacted(Schema.String),
+  password: Schema.Redacted(Schema.String)
+})
+
 export class SignUpEmail extends Command.Service<SignUpEmail>()(
   "auth/SignUpEmail",
-  {
-    args: {
-      name: Schema.Redacted(Schema.String),
-      email: Schema.Redacted(Schema.String),
-      username: Schema.Redacted(Schema.String),
-      password: Schema.Redacted(Schema.String)
-    },
-    success: SignUpOutcome
-  }
+  { args: signUpInput.fields, success: SignUpOutcome }
+) {}
+
+export class SignUpEmailDetailed extends Command.Service<SignUpEmailDetailed>()(
+  "auth/SignUpEmailDetailed",
+  { args: signUpInput.fields, success: SignUpEmailDetailedOutcome }
 ) {}
 
 type Reply<Data> = Promise<{ data: Data | null; error: unknown }>
@@ -67,7 +77,29 @@ export function signUpEmailLayer(
   client: SignUpClient
 ): Layer.Layer<SignUpEmail> {
   return SignUpEmail.toLayer((args) =>
-    Effect.tryPromise(async (signal): Promise<typeof SignUpOutcome.Type> => {
+    register(client, args, false).pipe(
+      Effect.map((outcome): typeof SignUpOutcome.Type => {
+        const { _tag: tag } = outcome
+        return tag === "PasswordCompromised" ? { _tag: "Unconfirmed" } : outcome
+      })
+    )
+  )
+}
+
+/** Register with the same Username transport and opt in to breach feedback. */
+export function signUpEmailDetailedLayer(
+  client: SignUpClient
+): Layer.Layer<SignUpEmailDetailed> {
+  return SignUpEmailDetailed.toLayer((args) => register(client, args, true))
+}
+
+function register(
+  client: SignUpClient,
+  args: typeof signUpInput.Type,
+  reportCompromise: boolean
+) {
+  return Effect.tryPromise(
+    async (signal): Promise<typeof SignUpEmailDetailedOutcome.Type> => {
       const name = Redacted.value(args.name)
       const email = Redacted.value(args.email).trim().toLowerCase()
       const username = Redacted.value(args.username)
@@ -92,10 +124,23 @@ export function signUpEmailLayer(
         fetchOptions
       })
       signal.throwIfAborted()
+      const writeError = signup.error
+      if (
+        reportCompromise &&
+        signup.data === null &&
+        typeof writeError === "object" &&
+        writeError !== null &&
+        (!("status" in writeError) || writeError.status === 400) &&
+        !("redirect" in writeError && writeError.redirect) &&
+        isPasswordCompromisedError(writeError)
+      ) {
+        return { _tag: "PasswordCompromised" }
+      }
+
       const id = signup.data?.user?.id
       const token = signup.data?.token
       if (
-        signup.error !== null ||
+        writeError !== null ||
         typeof id !== "string" ||
         !id ||
         typeof token !== "string" ||
@@ -117,6 +162,6 @@ export function signUpEmailLayer(
         return { _tag: "Accepted" }
       }
       return { _tag: "Unconfirmed" }
-    }).pipe(Effect.orElseSucceed(() => ({ _tag: "Unconfirmed" as const })))
-  )
+    }
+  ).pipe(Effect.orElseSucceed(() => ({ _tag: "Unconfirmed" as const })))
 }

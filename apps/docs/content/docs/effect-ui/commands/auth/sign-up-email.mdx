@@ -36,6 +36,8 @@ Read the four values on submission and use `Redacted.make` on each value when ca
 - `Rejected`: Required input was blank or the password was outside the supported length. No request was sent.
 - `Unconfirmed`: Signup or the matching session could not be confirmed. An account may already exist. Stay on the page; do not automatically resubmit.
 
+For field-level breach feedback, provide `signUpEmailDetailedLayer(client)` and call `SignUpEmailDetailed.make` with the same four inputs. `SignUpEmailDetailedOutcome` adds `PasswordCompromised` only when the signup write returns the exact `PASSWORD_COMPROMISED` code. A session-read failure is still `Unconfirmed`. Display your localized password-field message rather than provider text. `SignUpEmail` and `signUpEmailLayer` retain the original outcome and report a breach as `Unconfirmed`.
+
 The Command does not navigate, sign in separately, retry, or expose user IDs, tokens, session records, or provider errors. Canceling the Command does not roll back an account the server may have created.
 
 Account creation does not verify the address. The Command does not send verification mail or manage verification. Server configuration controls mail and session issuance; if the server requires verification before issuing a session or disables automatic sign-in on signup, account creation can remain unconfirmed here.
