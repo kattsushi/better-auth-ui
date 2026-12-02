@@ -1,6 +1,6 @@
 ---
 title: Quick Start
-description: Install editable authentication components for Effect UI Kit.
+description: Install editable authentication components for EffectCN.
 icon: Rocket
 ---
 
@@ -18,7 +18,7 @@ icon: Rocket
 npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/auth-view.json
 ```
 
-[Auth](/docs/effect-ui-kit/components/auth/auth) installs and renders [SignIn](/docs/effect-ui-kit/components/auth/sign-in). You can also install Sign In on its own.
+[Auth](/docs/effectcn/components/auth/auth) installs and renders [SignIn](/docs/effectcn/components/auth/sign-in). You can also install Sign In on its own.
 
 ### Local opt-in with EffectCN
 
@@ -74,11 +74,11 @@ In the consumer, add Auth with the pinned CLI. The local Auth item also installs
 bun --no-env-file x shadcn@4.23.1 add /absolute/path/to/registry/auth-view.json --yes
 ```
 
-[Import the Tailwind entry and Nova overlay for the local install](/docs/effect-ui-kit/concepts/styling#local-effectcn-install), then use the same mount below.
+[Import the Tailwind entry and Nova overlay for the local install](/docs/effectcn/concepts/styling#local-effectcn-install), then use the same mount below.
 
 ## Mount Auth
 
-[Import the installed Nova styles](/docs/effect-ui-kit/concepts/styling) in `src/styles.css`. Add `<main id="app"></main>` to the page that loads your browser entry point.
+[Import the installed Nova styles](/docs/effectcn/concepts/styling) in `src/styles.css`. Add `<main id="app"></main>` to the page that loads your browser entry point.
 
 In `src/main.ts`, use your Better Auth client to provide settings to the installed view. The example assumes the default `/api/auth` path on the same origin.
 

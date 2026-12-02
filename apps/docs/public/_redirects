@@ -1,5 +1,10 @@
 /discord https://discord.gg/GKPC4npz8K 302
-/docs/effect-ui-kit/sign-in /docs/effect-ui-kit/components/auth/sign-in 301
+/docs/effect-ui-kit/sign-in /docs/effectcn/components/auth/sign-in 301
+/docs/effect-ui-kit/sign-in/ /docs/effectcn/components/auth/sign-in 301
+/docs/effect-ui-kit /docs/effectcn 301
+/docs/effect-ui-kit/ /docs/effectcn 301
+/docs/effect-ui-kit.md /docs/effectcn.md 301
+/docs/effect-ui-kit/* /docs/effectcn/:splat 301
 /docs/effect-ui/commands/sign-in-email /docs/effect-ui/commands/auth/sign-in-email 301
 
 /r/radix-vega/:name /r/styles/radix-vega/:name 200

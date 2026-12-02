@@ -37,4 +37,4 @@ Treat the settings as read-only. Pass only the data a view needs, such as `local
 
 The layer resolves settings when it is built. Two separately provided roots can use different clients, locales, and plugins. The layer does not observe language or session changes, perform authentication requests, or provide any Command implementation. Combine the [Command layers](/docs/effect-ui/commands/auth/sign-in-email) you use with `Layer.mergeAll`, then provide `authLayer({ authClient })` once with `Layer.provideMerge`. This keeps `AuthSettings` available alongside the Commands.
 
-For a view integration, start with the [Effect UI Kit Quick Start](/docs/effect-ui-kit).
+For a view integration, start with the [EffectCN Quick Start](/docs/effectcn).

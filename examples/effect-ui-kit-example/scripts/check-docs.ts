@@ -31,7 +31,7 @@ try {
       .fill("synthetic-password")
     await frame.getByRole("button", { name: "Sign In", exact: true }).click()
   }
-  await page.goto(`${origin}/docs/effect-ui-kit/components/auth/sign-in`, {
+  await page.goto(`${origin}/docs/effectcn/components/auth/sign-in`, {
     timeout: 60_000,
     waitUntil: "networkidle"
   })
@@ -52,7 +52,7 @@ try {
   await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "Storybook", exact: true }).click()
   const storyLink = page.getByRole("menuitem", {
-    name: "Effect UI Kit",
+    name: "EffectCN",
     exact: true
   })
   await storyLink.waitFor()
@@ -69,9 +69,7 @@ try {
       .count()) > 0,
     true
   )
-  const iframe = page.frameLocator(
-    'iframe[title="Effect UI Kit Sign In Storybook"]'
-  )
+  const iframe = page.frameLocator('iframe[title="EffectCN Sign In Storybook"]')
   await iframe.getByRole("heading", { name: "Sign In", exact: true }).waitFor()
   const docsRoot = page.locator("html")
   for (const mode of ["dark", "light"] as const) {

@@ -141,7 +141,7 @@ local dependencies can resolve without a hosted Better Auth registry:
 node scripts/build-registry.ts --local /absolute/path/to/registry --effectcn
 ```
 
-[Configure the consumer's registry, imports, and Tailwind entry](../../apps/docs/content/docs/effect-ui-kit/index.mdx#local-opt-in-with-effectcn).
+[Configure the consumer's registry, imports, and Tailwind entry](../../apps/docs/content/docs/effectcn/index.mdx#local-opt-in-with-effectcn).
 With access to the Effect UI SDK, run this from the consumer:
 
 ```bash
