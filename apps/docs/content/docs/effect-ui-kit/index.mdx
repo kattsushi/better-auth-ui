@@ -4,12 +4,46 @@ description: Install editable authentication components for Effect UI Kit.
 icon: Rocket
 ---
 
-## Install Auth
+## Prerequisites
 
-Use the [Effect UI SDK](/docs/effect-ui) with Effect UI and the [Radix Nova theme](/docs/effect-ui-kit/concepts/styling).
+- [Effect UI SDK](/docs/effect-ui) in your application.
+- [Better Auth](https://www.better-auth.com/docs/installation) with email and password sign-in enabled.
+- [shadcn/ui and Tailwind CSS](https://ui.shadcn.com/docs/installation) configured in your project.
+
+## Install Auth
 
 ```npm
 npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/auth-view.json
 ```
 
-[Auth](/docs/effect-ui-kit/components/auth/auth) composes [SignIn](/docs/effect-ui-kit/components/auth/sign-in). Use SignIn directly when the app already owns route composition.
+[Auth](/docs/effect-ui-kit/components/auth/auth) installs and renders [SignIn](/docs/effect-ui-kit/components/auth/sign-in). You can also install Sign In on its own.
+
+## Mount Auth
+
+[Import the installed Nova styles](/docs/effect-ui-kit/concepts/styling) in `src/styles.css`. Add `<main id="app"></main>` to the page that loads your browser entry point.
+
+In `src/main.ts`, use your Better Auth client to provide settings to the installed view. The example assumes the default `/api/auth` path on the same origin.
+
+```ts
+import { authLayer } from "@better-auth-ui/effect-ui"
+import { BrowserHost } from "@effect/ui/html"
+import { createAuthClient } from "better-auth/client"
+import { Effect, Layer } from "effect"
+import { Auth, authViewLayer } from "./components/auth/auth"
+import "./styles.css"
+import "./components/auth/sign-in.css"
+
+const authClient = createAuthClient()
+const layers = authViewLayer.pipe(Layer.provideMerge(authLayer({ authClient })))
+
+const container = document.getElementById("app")
+if (!container) throw new Error("Missing Auth mount element")
+
+BrowserHost.mount(Auth, {}, container).pipe(
+  Layer.provide(layers),
+  Layer.launch,
+  Effect.runFork
+)
+```
+
+Open the page to sign in with an existing account. See the [Auth Layer API](/docs/effect-ui/reference/auth-layer) for client settings.
