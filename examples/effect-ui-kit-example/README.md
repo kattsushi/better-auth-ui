@@ -117,6 +117,16 @@ page shows an alert and does not navigate. Only fixture-served HTML enables
 Sign In to resume a continuation. Without that marker, or without a valid
 return, Sign In opens Account directly.
 
+### Standalone toast notifications
+
+Build the local registry as above, then install the optional auth toast adapter in the consumer:
+
+```bash
+bun --no-env-file x --no-install shadcn add /absolute/path/to/registry/error-toaster.json --yes
+```
+
+The adapter installs the Nova-styled `Toaster` and the Nova CSS. For non-auth notifications, install `toaster.json` instead. Mount one `Toaster` at the application root. If using `ErrorToaster`, mount it inside that root with a localized `signUpRejected` message. It reacts only to the payload-free `SignUpRejected` UI signal; it does not subscribe to your auth client. Installing these items does not change what Auth installs or move any inline validation messages.
+
 ### Verify Email Link
 
 Build the local registry as above. In a consumer that supplies the private

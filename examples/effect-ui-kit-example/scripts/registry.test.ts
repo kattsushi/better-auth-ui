@@ -85,6 +85,20 @@ await test("Auth and standalone items build from src alone with exact dependenci
       (await read("cn")).files.map(({ target }) => target),
       ["~/src/components/lib/cn.ts"]
     )
+    const toaster = await read("toaster")
+    assert.deepEqual(toaster.registryDependencies, [join(output, "nova.json")])
+    assert.deepEqual(
+      toaster.files.map(({ path, target }) => [path, target]),
+      [["ui/toaster.ts", "~/src/components/ui/toaster.ts"]]
+    )
+    const errorToaster = await read("error-toaster")
+    assert.deepEqual(errorToaster.registryDependencies, [
+      join(output, "toaster.json")
+    ])
+    assert.deepEqual(
+      errorToaster.files.map(({ path, target }) => [path, target]),
+      [["auth/error-toaster.ts", "~/src/components/auth/error-toaster.ts"]]
+    )
     const signOut = await read("sign-out")
     assert.equal(signOut.registryDependencies, undefined)
     assert.deepEqual(
@@ -200,6 +214,8 @@ await test("Auth and standalone items build from src alone with exact dependenci
       "sign-out",
       "auth-view",
       "sign-in",
+      "error-toaster",
+      "toaster",
       "nova",
       "card",
       "button",
@@ -225,7 +241,7 @@ await test("Auth and standalone items build from src alone with exact dependenci
         )
       }
     }
-    assert.equal(targets.size, 24)
+    assert.equal(targets.size, 26)
   } finally {
     await rm(scratch, { recursive: true })
   }

@@ -75,6 +75,20 @@ const items: readonly Item[] = [
     files: [["ui/card.ts", "src/components/ui/card.ts"]]
   },
   {
+    name: "toaster",
+    title: "Toaster",
+    type: "registry:ui",
+    dependencies: kit,
+    items: ["nova"],
+    files: [["ui/toaster.ts", "src/components/ui/toaster.ts"]]
+  },
+  {
+    name: "error-toaster",
+    title: "ErrorToaster",
+    items: ["toaster"],
+    files: [["auth/error-toaster.ts", "src/components/auth/error-toaster.ts"]]
+  },
+  {
     name: "sign-in",
     title: "Sign In",
     dependencies: kit,
