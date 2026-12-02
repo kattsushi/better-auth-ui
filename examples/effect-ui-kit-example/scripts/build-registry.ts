@@ -5,12 +5,17 @@ import { parseArgs } from "node:util"
 const example = new URL("../", import.meta.url)
 const docs = new URL("../../../apps/docs/public/r/", import.meta.url)
 const hostedBase = "https://better-auth-ui.com/r/effect-ui-kit/"
-const { values } = parseArgs({ options: { local: { type: "string" } } })
+const { values } = parseArgs({
+  options: { local: { type: "string" }, effectcn: { type: "boolean" } }
+})
 const local = values.local
 if (local !== undefined && !isAbsolute(local)) {
   throw new Error("--local must be an absolute output directory")
 }
-const destinations =
+if (values.effectcn && local === undefined) {
+  throw new Error("--effectcn requires --local")
+}
+const legacyDestinations =
   local === undefined
     ? [new URL("effect-ui-kit/", docs), new URL("styles/effect-ui-kit/", docs)]
     : [local]
@@ -68,6 +73,8 @@ function projectLegacyImports(content: string, target: string) {
   )
 }
 
+const toasterFile = ["ui/toaster.ts", "src/components/ui/toaster.ts"] as const
+
 const items: readonly Item[] = [
   {
     name: "cn",
@@ -108,7 +115,7 @@ const items: readonly Item[] = [
     dependencies: kit,
     items: ["nova", "cn"],
     files: [
-      ["ui/toaster.ts", "src/components/ui/toaster.ts"],
+      toasterFile,
       [
         "ui/toast-visual.ts",
         "src/ui/toast.ts",
@@ -224,44 +231,100 @@ const items: readonly Item[] = [
   }
 ]
 
-await Promise.all(
-  destinations.map((directory) => mkdir(directory, { recursive: true }))
-)
-for (const item of items) {
-  const files = await Promise.all(
-    item.files.map(async ([path, source, legacyTarget = source]) => {
-      const content = await readFile(new URL(source, example), "utf8")
-      return {
-        path,
-        type: "registry:file",
-        target: `~/${legacyTarget}`,
-        content: source.endsWith(".ts")
-          ? projectLegacyImports(content, legacyTarget)
-          : content
-      }
-    })
-  )
-  const content = `${JSON.stringify(
-    {
-      $schema: "https://ui.shadcn.com/schema/registry-item.json",
-      name: item.name,
-      type: item.type ?? "registry:component",
-      title: item.title,
-      dependencies: item.dependencies,
-      registryDependencies: item.items?.map(itemAddress),
-      files
-    },
-    null,
-    2
-  )}\n`
+async function writeRegistry(
+  entries: readonly Item[],
+  destinations: readonly (URL | string)[],
+  address: (name: string) => string,
+  projectImports?: typeof projectLegacyImports
+) {
   await Promise.all(
-    destinations.map((directory) =>
-      writeFile(
-        typeof directory === "string"
-          ? join(directory, `${item.name}.json`)
-          : new URL(`${item.name}.json`, directory),
-        content
+    destinations.map((directory) => mkdir(directory, { recursive: true }))
+  )
+  for (const item of entries) {
+    const files = await Promise.all(
+      item.files.map(async ([path, source, legacyTarget = source]) => {
+        const content = await readFile(new URL(source, example), "utf8")
+        const target = projectImports ? legacyTarget : source
+        return {
+          path,
+          type: "registry:file",
+          target: `~/${target}`,
+          content:
+            projectImports && source.endsWith(".ts")
+              ? projectImports(content, target)
+              : content
+        }
+      })
+    )
+    const content = `${JSON.stringify(
+      {
+        $schema: "https://ui.shadcn.com/schema/registry-item.json",
+        name: item.name,
+        type: item.type ?? "registry:component",
+        title: item.title,
+        dependencies: item.dependencies,
+        registryDependencies: item.items?.map(address),
+        files
+      },
+      null,
+      2
+    )}\n`
+    await Promise.all(
+      destinations.map((directory) =>
+        writeFile(
+          typeof directory === "string"
+            ? join(directory, `${item.name}.json`)
+            : new URL(`${item.name}.json`, directory),
+          content
+        )
       )
     )
+  }
+}
+
+const directDependencies = new Map<string, readonly string[]>([
+  [
+    "sign-in",
+    ["nova", "card", ...primitives.map((name) => `@effectcn/${name}`)]
+  ],
+  ["auth-view", ["sign-in"]],
+  ["toaster", ["nova", "@effectcn/toast"]],
+  ["error-toaster", ["toaster"]]
+])
+const directItems = items.flatMap((item) => {
+  const dependencies = directDependencies.get(item.name)
+  if (!dependencies) return []
+  return [
+    {
+      ...item,
+      items: dependencies,
+      files: item.name === "toaster" ? [toasterFile] : item.files
+    }
+  ]
+})
+const directAddress = (name: string) =>
+  name.startsWith("@effectcn/")
+    ? name
+    : local === undefined && directDependencies.has(name)
+      ? `https://better-auth-ui.com/r/styles/effectcn/${name}.json`
+      : itemAddress(name)
+
+if (!values.effectcn) {
+  await writeRegistry(
+    items,
+    legacyDestinations,
+    itemAddress,
+    projectLegacyImports
   )
+}
+if (local === undefined) {
+  await writeRegistry(
+    directItems,
+    [new URL("styles/effectcn/", docs)],
+    directAddress
+  )
+} else if (values.effectcn) {
+  const leaves = items.filter(({ name }) => name === "nova" || name === "card")
+  await writeRegistry(leaves, [local], itemAddress, projectLegacyImports)
+  await writeRegistry(directItems, [local], directAddress)
 }

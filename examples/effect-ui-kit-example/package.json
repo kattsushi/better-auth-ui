@@ -86,7 +86,8 @@
         ],
         "outputs": [
           "{workspaceRoot}/apps/docs/public/r/effect-ui-kit",
-          "{workspaceRoot}/apps/docs/public/r/styles/effect-ui-kit"
+          "{workspaceRoot}/apps/docs/public/r/styles/effect-ui-kit",
+          "{workspaceRoot}/apps/docs/public/r/styles/effectcn"
         ]
       }
     }

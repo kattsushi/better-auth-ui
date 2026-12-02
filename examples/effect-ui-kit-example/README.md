@@ -126,6 +126,27 @@ page shows an alert and does not navigate. Only fixture-served HTML enables
 Sign In to resume a continuation. Without that marker, or without a valid
 return, Sign In opens Account directly.
 
+### Opt-in EffectCN registry
+
+From this example directory, `bun --no-env-file run registry:build` generates
+both legacy registries and the separate EffectCN items for
+`https://better-auth-ui.com/r/styles/effectcn/{name}.json`: `sign-in`,
+`auth-view`, `toaster`, and `error-toaster`. Auth installs only Sign In;
+the toast items are optional. The new items keep the original `#ui` imports
+and delegate primitive installation to the consumer's `@effectcn` registry.
+
+To generate the opt-in graph for a disposable consumer, use a fresh absolute
+output directory. This mode also generates unchanged Nova and Card items so
+local dependencies can resolve without a hosted Better Auth registry:
+
+```bash
+node scripts/build-registry.ts --local /absolute/path/to/registry --effectcn
+```
+
+The consumer still needs the official `@effectcn` namespace and the SDK for
+Auth. Plain `--local` and the existing Auth install keep using the legacy
+registry.
+
 ### Standalone toast notifications
 
 Build the local registry as above, then install the optional auth toast adapter in the consumer:

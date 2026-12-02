@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { spawnSync, type SpawnSyncReturns } from "node:child_process"
 import {
   copyFile,
   cp,
@@ -16,10 +16,24 @@ import { fileURLToPath } from "node:url"
 
 const builder = fileURLToPath(new URL("./build-registry.ts", import.meta.url))
 
-await test("Auth and standalone items build from src alone with exact dependencies and unique targets", async () => {
+type Item = {
+  registryDependencies?: string[]
+  files: { path: string; target: string; content: string }[]
+}
+
+const readItem = async (directory: string, name: string): Promise<Item> =>
+  JSON.parse(await readFile(join(directory, `${name}.json`), "utf8")) as Item
+
+async function withRegistryFixture(
+  check: (fixture: {
+    scratch: string
+    example: string
+    run: (...args: string[]) => void
+    invoke: (...args: string[]) => SpawnSyncReturns<string>
+  }) => Promise<void>
+) {
   const scratch = await mkdtemp(join(tmpdir(), "effect-ui-registry-test-"))
-  const example = join(scratch, "example")
-  const output = join(scratch, "payloads")
+  const example = join(scratch, "examples", "effect-ui-kit-example")
   try {
     await mkdir(join(example, "scripts"), { recursive: true })
     const isolatedBuilder = join(example, "scripts", "build-registry.ts")
@@ -42,22 +56,31 @@ await test("Auth and standalone items build from src alone with exact dependenci
         { recursive: true }
       )
     ])
-    const result = spawnSync(
-      process.execPath,
-      [isolatedBuilder, "--local", output],
-      {
+    const invoke = (...args: string[]) =>
+      spawnSync(process.execPath, [isolatedBuilder, ...args], {
         encoding: "utf8"
+      })
+    await check({
+      scratch,
+      example,
+      invoke,
+      run: (...args) => {
+        const result = invoke(...args)
+        assert.equal(result.status, 0, result.stderr)
+        assert.equal(result.stderr, "")
+        assert.equal(result.stdout, "")
       }
-    )
-    assert.equal(result.status, 0, result.stderr)
-    assert.equal(result.stderr, "")
-    assert.equal(result.stdout, "")
-    type Item = {
-      registryDependencies?: string[]
-      files: { path: string; target: string; content: string }[]
-    }
-    const read = async (name: string): Promise<Item> =>
-      JSON.parse(await readFile(join(output, `${name}.json`), "utf8")) as Item
+    })
+  } finally {
+    await rm(scratch, { recursive: true })
+  }
+}
+
+await test("Auth and standalone items build from src alone with exact dependencies and unique targets", async () => {
+  await withRegistryFixture(async ({ scratch, example, run }) => {
+    const output = join(scratch, "payloads")
+    run("--local", output)
+    const read = (name: string) => readItem(output, name)
     assert.deepEqual((await read("auth-view")).registryDependencies, [
       join(output, "sign-in.json")
     ])
@@ -271,7 +294,134 @@ await test("Auth and standalone items build from src alone with exact dependenci
       }
     }
     assert.equal(targets.size, 27)
-  } finally {
-    await rm(scratch, { recursive: true })
+  })
+})
+
+const directFiles = {
+  "auth-view": [["auth/auth.ts", "src/components/auth/auth.ts"]],
+  "sign-in": [
+    ["auth/sign-in.ts", "src/components/auth/sign-in.ts"],
+    ["auth/sign-in.css", "src/components/auth/sign-in.css"]
+  ],
+  "error-toaster": [
+    ["auth/error-toaster.ts", "src/components/auth/error-toaster.ts"]
+  ],
+  toaster: [["ui/toaster.ts", "src/components/ui/toaster.ts"]]
+} as const
+
+async function assertDirectRegistry(
+  example: string,
+  directory: string,
+  directAddress: (name: string) => string,
+  leafAddress: (name: string) => string
+) {
+  const dependencies = {
+    "auth-view": [directAddress("sign-in")],
+    "sign-in": [
+      leafAddress("nova"),
+      leafAddress("card"),
+      "@effectcn/button",
+      "@effectcn/field",
+      "@effectcn/input",
+      "@effectcn/checkbox",
+      "@effectcn/separator"
+    ],
+    "error-toaster": [directAddress("toaster")],
+    toaster: [leafAddress("nova"), "@effectcn/toast"]
   }
+  for (const name of Object.keys(directFiles) as (keyof typeof directFiles)[]) {
+    const item = await readItem(directory, name)
+    assert.deepEqual(item.registryDependencies, dependencies[name])
+    assert.deepEqual(
+      item.files,
+      await Promise.all(
+        directFiles[name].map(async ([path, source]) => ({
+          path,
+          type: "registry:file",
+          target: `~/${source}`,
+          content: await readFile(join(example, source), "utf8")
+        }))
+      )
+    )
+  }
+}
+
+await test("the hosted EffectCN graph is additive and uses unprojected app sources", async () => {
+  await withRegistryFixture(async ({ scratch, example, run }) => {
+    run()
+    const root = join(scratch, "apps/docs/public/r")
+    const directory = join(root, "styles/effectcn")
+    assert.deepEqual((await readdir(root)).sort(), ["effect-ui-kit", "styles"])
+    assert.deepEqual((await readdir(join(root, "styles"))).sort(), [
+      "effect-ui-kit",
+      "effectcn"
+    ])
+    assert.deepEqual(
+      (await readdir(directory)).sort(),
+      Object.keys(directFiles)
+        .map((name) => `${name}.json`)
+        .sort()
+    )
+    await assertDirectRegistry(
+      example,
+      directory,
+      (name) => `https://better-auth-ui.com/r/styles/effectcn/${name}.json`,
+      (name) => `https://better-auth-ui.com/r/effect-ui-kit/${name}.json`
+    )
+    const legacy = join(root, "effect-ui-kit")
+    const legacyStyle = join(root, "styles/effect-ui-kit")
+    const names = (await readdir(legacy)).sort()
+    assert.equal(names.length, 24)
+    assert.deepEqual((await readdir(legacyStyle)).sort(), names)
+    for (const name of names) {
+      assert.deepEqual(
+        await readFile(join(legacyStyle, name)),
+        await readFile(join(legacy, name))
+      )
+    }
+    for (const name of ["nova", "card"]) {
+      assert.equal(
+        (await readItem(legacy, name)).registryDependencies,
+        undefined
+      )
+    }
+  })
+})
+
+await test("local EffectCN generation includes only direct items and reusable local leaves", async () => {
+  await withRegistryFixture(async ({ scratch, example, run }) => {
+    const output = join(scratch, "direct")
+    const legacy = join(scratch, "legacy")
+    run("--local", output, "--effectcn")
+    run("--local", legacy)
+    assert.deepEqual((await readdir(scratch)).sort(), [
+      "direct",
+      "examples",
+      "legacy"
+    ])
+    assert.deepEqual(
+      (await readdir(output)).sort(),
+      [...Object.keys(directFiles), "nova", "card"]
+        .map((name) => `${name}.json`)
+        .sort()
+    )
+    const address = (name: string) => join(output, `${name}.json`)
+    await assertDirectRegistry(example, output, address, address)
+    for (const name of ["nova", "card"]) {
+      assert.deepEqual(
+        await readFile(address(name)),
+        await readFile(join(legacy, `${name}.json`))
+      )
+    }
+  })
+})
+
+await test("the EffectCN local opt-in requires a local destination", async () => {
+  await withRegistryFixture(async ({ scratch, invoke }) => {
+    const result = invoke("--effectcn")
+    assert.equal(result.status, 1)
+    assert.equal(result.stdout, "")
+    assert.match(result.stderr, /^Error: --effectcn requires --local$/mu)
+    assert.deepEqual(await readdir(scratch), ["examples"])
+  })
 })
