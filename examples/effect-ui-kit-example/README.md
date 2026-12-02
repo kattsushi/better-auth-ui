@@ -128,12 +128,10 @@ return, Sign In opens Account directly.
 
 ### Opt-in EffectCN registry
 
-From this example directory, `bun --no-env-file run registry:build` generates
-both legacy registries and the separate EffectCN items for
-`https://better-auth-ui.com/r/styles/effectcn/{name}.json`: `sign-in`,
-`auth-view`, `toaster`, and `error-toaster`. Auth installs only Sign In;
-the toast items are optional. The new items keep the original `#ui` imports
-and delegate primitive installation to the consumer's `@effectcn` registry.
+The local opt-in generates four items: `sign-in`, `auth-view`, `toaster`,
+and `error-toaster`. Auth installs only Sign In; the toast items are optional.
+These items keep the original imports and resolve primitives through the
+consumer's `@effectcn` registry. Use the local artifacts for this workflow.
 
 To generate the opt-in graph for a disposable consumer, use a fresh absolute
 output directory. This mode also generates unchanged Nova and Card items so
@@ -143,13 +141,18 @@ local dependencies can resolve without a hosted Better Auth registry:
 node scripts/build-registry.ts --local /absolute/path/to/registry --effectcn
 ```
 
-The consumer still needs the official `@effectcn` namespace and the SDK for
-Auth. Plain `--local` and the existing Auth install keep using the legacy
-registry.
+[Configure the consumer's registry, imports, and Tailwind entry](../../apps/docs/content/docs/effect-ui-kit/index.mdx#local-opt-in-with-effectcn).
+With access to the Effect UI SDK, run this from the consumer:
+
+```bash
+bun --no-env-file x shadcn@4.23.1 add /absolute/path/to/registry/auth-view.json --yes
+```
+
+Plain `--local` and the existing Auth install keep using the legacy registry.
 
 ### Standalone toast notifications
 
-Build the local registry as above, then install the optional auth toast adapter in the consumer:
+Build the legacy local registry with plain `--local`, then install the optional auth toast adapter in the consumer:
 
 ```bash
 bun --no-env-file x --no-install shadcn add /absolute/path/to/registry/error-toaster.json --yes
@@ -165,7 +168,7 @@ Auth installs or move any inline validation messages.
 
 ### Verify Email Link
 
-Build the local registry as above. In a consumer that supplies the private
+Build the legacy local registry with plain `--local`. In a consumer that supplies the private
 `@better-auth-ui/effect-ui` SDK and shadcn 4.19.0, install the standalone view
 with:
 

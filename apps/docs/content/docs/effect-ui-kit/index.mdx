@@ -12,11 +12,69 @@ icon: Rocket
 
 ## Install Auth
 
+### Existing registry
+
 ```npm
 npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/auth-view.json
 ```
 
 [Auth](/docs/effect-ui-kit/components/auth/auth) installs and renders [SignIn](/docs/effect-ui-kit/components/auth/sign-in). You can also install Sign In on its own.
+
+### Local opt-in with EffectCN
+
+Use this workflow to try direct EffectCN primitives from a local Better Auth UI checkout. The existing hosted command above does not need these settings. Use a separate consumer with access to the Effect UI SDK and a Tailwind CSS 4 entry at `src/styles/tailwind.css` that imports `tailwindcss`.
+
+In the consumer, configure `components.json` so shadcn installs the official primitives into `src/ui` and their class helper into `src/lib`:
+
+```json
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "base-nova",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/tailwind.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "aliases": {
+    "components": "#ui",
+    "ui": "#ui",
+    "lib": "#lib",
+    "utils": "#lib/cn",
+    "hooks": "#lib"
+  },
+  "registries": {
+    "@effectcn": "https://www.effectcn.com/r/{name}.json"
+  }
+}
+```
+
+Merge these package imports into the consumer's `package.json`:
+
+```json
+{
+  "imports": {
+    "#ui/*": "./src/ui/*.ts",
+    "#lib/*": "./src/lib/*.ts"
+  }
+}
+```
+
+In the checkout's `examples/effect-ui-kit-example` directory, generate the opt-in items into a fresh absolute directory. Don't reuse a directory populated by plain `--local`.
+
+```bash
+node scripts/build-registry.ts --local /absolute/path/to/registry --effectcn
+```
+
+In the consumer, add Auth with the pinned CLI. The local Auth item also installs Sign In, Nova, and Card; shadcn resolves the primitives from `@effectcn`. This opt-in uses local Better Auth UI registry files, not a hosted EffectCN install URL.
+
+```bash
+bun --no-env-file x shadcn@4.23.1 add /absolute/path/to/registry/auth-view.json --yes
+```
+
+[Import the Tailwind entry and Nova overlay for the local install](/docs/effect-ui-kit/concepts/styling#local-effectcn-install), then use the same mount below.
 
 ## Mount Auth
 

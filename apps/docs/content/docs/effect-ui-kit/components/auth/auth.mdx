@@ -23,9 +23,13 @@ Provide the [SignInEmail Layer](/docs/effect-ui/commands/auth/sign-in-email) whe
 
 ## Installation
 
+Use the existing hosted registry:
+
 ```npm
 npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/auth-view.json
 ```
+
+For direct EffectCN primitives, follow the [local opt-in Quick Start](/docs/effect-ui-kit#local-opt-in-with-effectcn) and add its generated `auth-view.json`. Both variants install Auth with Sign In only.
 
 The installed `auth.ts` also exports `authViewLayer`, which provides the form's email sign-in Command. See the [Quick Start](/docs/effect-ui-kit) to provide the application's client.
 
