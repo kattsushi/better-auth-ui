@@ -40,16 +40,208 @@ export const fields = await Effect.runPromise(
 
 This reads configuration only. It does not render or validate a form, call Better Auth, or install a Sign Up command.
 
+To persist either field, declare its name and type in Better Auth's [server-side `user.additionalFields`](https://www.better-auth.com/docs/concepts/database#extending-core-schema) configuration and update your database schema if needed. UI settings and the server schema are independent. Keep roles and permissions server-owned; never accept them from the registration form.
+
 ## Field types
 
-Descriptors accept `"string"`, `"number"`, `"boolean"`, and `"date"`. Use the type to describe the expected value, not to enforce a server policy.
+`type` and `inputType` describe field metadata today. The controls, placement, validation, and serialization rules below describe the renderer checkpoint, not the current EffectCN install. The installed Auth and Sign Up views do not consume these fields.
+
+| `type` | Default input in the renderer checkpoint | Submitted value in the checkpoint |
+| --- | --- | --- |
+| `"string"` | Text input | String |
+| `"number"` | Native number input | Finite number |
+| `"boolean"` | Checkbox | Boolean |
+| `"date"` | Native date input | Selected local day at midnight, encoded as a UTC ISO timestamp |
 
 ## Input types
 
-Use `inputType` to describe a preferred control, such as `"textarea"` for a string, `"number"` for a number, `"checkbox"` for a boolean, or `"date"` for a date. A custom view decides which controls it supports and how to translate their values. The installed EffectCN Sign Up does not render those controls from descriptors.
+| Field type | Accepted `inputType` values |
+| --- | --- |
+| `"string"` | `"input"`, `"textarea"`, `"hidden"`, `"select"`, `"combobox"` |
+| `"number"` | `"number"`, `"input"`, `"slider"` |
+| `"boolean"` | `"checkbox"`, `"switch"` |
+| `"date"` | `"date"`, `"datetime"` |
+
+Omit `inputType` to use the default. An incompatible override skips that field. Empty optional numbers and dates are omitted; an unchecked optional checkbox submits `false`.
 
 ## Examples
 
-In the example above, a custom form could render `themeLabel` as text and `showWelcome` as a checkbox. The `signUp` values express placement preferences for that custom form; declaring them does not change the installed one.
+Add the descriptor objects below to `additionalFields` in [Usage](#usage) to resolve them as metadata. The accompanying UI and submission behavior requires the renderer checkpoint. For persistence, configure matching names and data types on your Better Auth server separately.
 
-To persist either field, declare its name and type in Better Auth's [server-side `user.additionalFields`](https://www.better-auth.com/docs/concepts/database#extending-core-schema) configuration and update your database schema if needed. UI settings and the server schema are independent. Keep roles and permissions server-owned; never accept them from the registration form.
+### Numeric inputs
+
+Use `min` and `max` for bounds. Set `step` directly or use `formatOptions.maximumFractionDigits` to derive a fractional step. Otherwise the browser allows any step. The native number input does not format currency, and `step` isn't a server validation rule.
+
+```ts
+{
+  name: "hourlyRate",
+  label: "Hourly rate (USD)",
+  type: "number",
+  signUp: "below",
+  min: 0,
+  formatOptions: { maximumFractionDigits: 2 }
+}
+```
+
+### Slider
+
+A slider displays a localized number but submits a number, not the display text. Bounds default to 0–100, with a step of 1 or a fractional step derived from `formatOptions`. Keep defaults within the bounds and on the step grid: an off-grid default makes the slider continuous rather than rounding the value. Without a default, an untouched slider displays its minimum but submits nothing; a required slider needs a selection.
+
+```ts
+{
+  name: "allocation",
+  label: "Allocation",
+  type: "number",
+  inputType: "slider",
+  signUp: "below",
+  min: 0,
+  max: 10,
+  step: 0.5,
+  defaultValue: 2.5,
+  formatOptions: { maximumFractionDigits: 1 }
+}
+```
+
+### Input adornments
+
+String inputs and number fields with explicit `inputType: "input"` accept display-only `prefix` and `suffix` strings. Other widgets ignore them.
+
+```ts
+{
+  name: "reference",
+  label: "Reference",
+  type: "string",
+  signUp: "below",
+  prefix: "ref:",
+  copyable: true
+}
+```
+
+`copyable: true` replaces the suffix with a copy button. It copies the current value without affixes or submission, works on read-only inputs, and is disabled while Sign Up is pending. Empty input does nothing; clipboard failure shows a generic message.
+
+### Select
+
+Select uses a native dropdown, not Nova's custom popup. The form submits the option key, never its label.
+
+```ts
+{
+  name: "accent",
+  label: "Accent",
+  type: "string",
+  inputType: "select",
+  signUp: "below",
+  placeholder: "Choose an accent",
+  defaultValue: "amber",
+  options: [
+    { label: "Amber", value: "amber" },
+    { label: "Deep blue", value: "blue" }
+  ]
+}
+```
+
+A blank or unknown default starts on the placeholder. Choose it again to clear an optional selection. Options with blank keys are ignored; the first exact duplicate key wins.
+
+### Combobox
+
+Combobox filters option labels without selecting a match. Pick with the mouse or arrow keys and Enter; Escape or blur restores the committed label. Delete the query to clear the selection. Only the selected key is sent.
+
+```ts
+{
+  name: "palette",
+  label: "Palette",
+  type: "string",
+  inputType: "combobox",
+  signUp: "below",
+  required: true,
+  placeholder: "Search palettes",
+  defaultValue: "amber",
+  options: [
+    { label: "Amber", value: "amber" },
+    { label: "Deep blue", value: "blue" }
+  ]
+}
+```
+
+This desktop control does not reproduce Nova's popup or autofill. Unknown defaults start empty; required fields need a committed selection.
+
+### Hidden value
+
+A hidden value is still client-controlled. Use it only for untrusted data, and supply a nonempty default if it is required.
+
+```ts
+{
+  name: "campaignLabel",
+  label: "Campaign label",
+  type: "string",
+  inputType: "hidden",
+  signUp: true,
+  defaultValue: "spring"
+}
+```
+
+### Date and time
+
+The native `datetime` control requires both a date and a time. It accepts seconds and milliseconds, displays local time, and submits UTC ISO. There is no time zone selector or Nova calendar popup.
+
+```ts
+{
+  name: "meetingTime",
+  label: "Meeting time",
+  type: "date",
+  inputType: "datetime",
+  signUp: "below",
+  defaultValue: new Date("2028-11-05T06:30:13.125Z")
+}
+```
+
+Skipped local times are rejected. Newly entered repeated times use the earlier occurrence; a value matching the default's local date and time keeps the original instant.
+
+### Client validation and custom presentation
+
+In the renderer checkpoint, a bound form calls `validate` with the typed value. Return or resolve to accept it; throw or reject to show a generic field error. Edits wait 300 ms by default (`validateDebounceMs: 0` checks immediately); submit checks the latest value without that delay. This is client feedback, not server authorization.
+
+This example requires the checkpoint-only `signUpFieldRenderer` export. The `render` adapter adds instructions around the same built-in number input:
+
+```ts title="Renderer checkpoint only"
+import { authLayer, signUpFieldRenderer } from "@better-auth-ui/effect-ui"
+import { authClient } from "@/lib/auth-client"
+
+export const settings = authLayer({
+  authClient,
+  additionalFields: [
+    {
+      name: "reviewScore",
+      label: "Review score",
+      type: "number",
+      signUp: true,
+      required: true,
+      min: 0,
+      render: signUpFieldRenderer(({ disabled }) => ({
+        layout: "inset",
+        lead: disabled
+          ? "Your review score is no longer editable."
+          : "Choose 0 for no experience or 2 for prior experience."
+      })),
+      validate: (value) => {
+        if (value !== 0 && value !== 2) throw new Error("Invalid score")
+      }
+    }
+  ]
+})
+```
+
+In that checkout, provide `settings` to the settings-bound root and admit `reviewScore` as a number on the server. The adapter receives field metadata and disabled state, not drafts. It returns plain text and an optional `stacked` or `inset` layout; it cannot replace the widget with custom markup. Invalid plans fall back to the ordinary control.
+
+### Run the local example
+
+The renderer checkpoint contains a Chromium example that verifies inline rejection and persists `0` in a disposable SQLite Username fixture. That test and its rendering dependencies are not part of the current checkout. Use [Usage](#usage) to try descriptor resolution with the current SDK; it does not submit a registration.
+
+## Where fields render
+
+These placement and submission rules apply only to the renderer checkpoint:
+
+- `signUp: "above"` places the field before Password; `true` or `"below"` places it after.
+- `readOnly` excludes the field from submission. Use `input: false` on the server for fields users must not write.
+- Explicit fields control what appears. Bound forms keep the root descriptor for a retained callback field; `[]` hides all additional fields. Plain forms and direct `SignUpEmail` commands don't run render or validation callbacks.
+
+That checkpoint applies these fields to Sign Up, not Profile.
