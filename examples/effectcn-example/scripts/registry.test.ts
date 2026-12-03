@@ -33,7 +33,7 @@ async function withRegistryFixture(
   }) => Promise<void>
 ) {
   const scratch = await mkdtemp(join(tmpdir(), "effect-ui-registry-test-"))
-  const example = join(scratch, "examples", "effect-ui-kit-example")
+  const example = join(scratch, "examples", "effectcn-example")
   try {
     await mkdir(join(example, "scripts"), { recursive: true })
     const isolatedBuilder = join(example, "scripts", "build-registry.ts")

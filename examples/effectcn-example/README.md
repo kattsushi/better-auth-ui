@@ -287,7 +287,7 @@ The normal `test` target checks that registry JSON can be built from `src/`
 alone and that its contents and install graph match the sources. For that
 check alone, use `bun nx run effectcn-example:test:registry`. To verify a
 real pinned shadcn install in a temporary consumer, build the SDK and Core,
-then run `bash examples/effect-ui-kit-example/scripts/check-registry.sh` from
+then run `bash examples/effectcn-example/scripts/check-registry.sh` from
 the repository root. Pass `--auth` to test Auth instead of standalone Sign In.
 The check confirms the installed copies match `src/` and remain editable
 without changing the installed SDK.

@@ -161,7 +161,7 @@
         "vite": "^8.2.1",
       },
     },
-    "examples/effect-ui-kit-example": {
+    "examples/effectcn-example": {
       "name": "effectcn-example",
       "dependencies": {
         "@better-auth-ui/effect-ui": "workspace:*",
@@ -2916,7 +2916,7 @@
 
     "effect": ["effect@4.1.6", "", {}, "sha512-P3CxMsdcSCle/7/FnPILd9GJkNqGtduKam2LX9Xsb8LoOjmeQ9Kmsuh16JwtIthaxLyiTCOzUUt+PZsXIohl+A=="],
 
-    "effectcn-example": ["effectcn-example@workspace:examples/effect-ui-kit-example"],
+    "effectcn-example": ["effectcn-example@workspace:examples/effectcn-example"],
 
     "ejs": ["ejs@5.0.1", "", { "bin": { "ejs": "bin/cli.js" } }, "sha512-COqBPFMxuPTPspXl2DkVYaDS3HtrD1GpzOGkNTJ1IYkifq/r9h8SVEFrjA3D9/VJGOEoMQcrlhpntcSUrM8k6A=="],
 
