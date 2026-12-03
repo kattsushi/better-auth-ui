@@ -53,11 +53,12 @@ function authFixture() {
 
 it("composes Sign In, session status, and Sign Out from one app client", async () => {
   const { authClient, requests } = authFixture()
+  const authSettings = AuthSettings.layer({ authClient })
   const layers = Layer.mergeAll(
     SignInEmail.layer,
     SessionStatus.layer,
     SignOut.layer
-  ).pipe(Layer.provideMerge(AuthSettings.layer({ authClient })))
+  ).pipe(Layer.provideMerge(authSettings))
 
   await Effect.runPromise(
     Effect.gen(function* () {

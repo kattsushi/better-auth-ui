@@ -34,8 +34,9 @@ import { createAuthClient } from "better-auth/client"
 import { Layer } from "effect"
 
 const authClient = createAuthClient()
+const authSettings = AuthSettings.layer({ authClient })
 export const credentials = SignInEmail.layer.pipe(
-  Layer.provideMerge(AuthSettings.layer({ authClient }))
+  Layer.provideMerge(authSettings)
 )
 ```
 

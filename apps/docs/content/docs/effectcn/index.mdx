@@ -85,10 +85,11 @@ const authClient = createAuthClient({
   plugins: []
 })
 
+const authSettings = AuthSettings.layer({ authClient })
 const layers = Layer.mergeAll(
   authViewLayer,
   // Add command layers for installed plugins or optional features here.
-).pipe(Layer.provideMerge(AuthSettings.layer({ authClient })))
+).pipe(Layer.provideMerge(authSettings))
 
 const container = document.getElementById("app")
 if (!container) throw new Error("Missing Auth mount element")

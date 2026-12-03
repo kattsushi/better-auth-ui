@@ -51,8 +51,9 @@ import { Effect, Layer, Option } from "effect"
 import { authViewLayer } from "./components/auth/auth"
 
 const authClient = createAuthClient()
+const authSettings = AuthSettings.layer({ authClient })
 const layers = Layer.mergeAll(authViewLayer).pipe(
-  Layer.provideMerge(AuthSettings.layer({ authClient }))
+  Layer.provideMerge(authSettings)
 )
 await Effect.runPromise(Effect.gen(function* () {
   if ((yield* AuthSettings).authClient !== authClient) throw new Error("Expected the shared client")

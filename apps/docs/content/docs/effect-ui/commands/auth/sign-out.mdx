@@ -11,8 +11,9 @@ import { createAuthClient } from "better-auth/client"
 import { Effect, Layer } from "effect"
 
 const authClient = createAuthClient()
+const authSettings = AuthSettings.layer({ authClient })
 const layer = SignOut.layer.pipe(
-  Layer.provideMerge(AuthSettings.layer({ authClient }))
+  Layer.provideMerge(authSettings)
 )
 export const outcome = await Effect.runPromise(
   SignOut.make().effect.pipe(Effect.provide(layer))

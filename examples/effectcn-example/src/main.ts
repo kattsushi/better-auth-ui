@@ -208,8 +208,9 @@ function start() {
     Effect.runFork(Layer.launch(app))
     return
   }
+  const authSettings = AuthSettings.layer({ authClient: client })
   const layers = Layer.mergeAll(authViewLayer).pipe(
-    Layer.provideMerge(AuthSettings.layer({ authClient: client }))
+    Layer.provideMerge(authSettings)
   )
   const app = BrowserHost.mount(
     Auth,

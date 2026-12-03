@@ -13,9 +13,8 @@ import { signOutViewLayer } from "./components/auth/sign-out"
 const authClient = createAuthClient()
 
 function inspect<A>(viewLayer: Layer.Layer<A, never, AuthSettings>) {
-  const layers = viewLayer.pipe(
-    Layer.provideMerge(AuthSettings.layer({ authClient }))
-  )
+  const authSettings = AuthSettings.layer({ authClient })
+  const layers = viewLayer.pipe(Layer.provideMerge(authSettings))
   return Effect.runPromise(
     Effect.gen(function* () {
       const settings = yield* AuthSettings
