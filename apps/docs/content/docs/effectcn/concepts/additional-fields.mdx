@@ -1,0 +1,55 @@
+---
+title: Additional Fields
+description: Describe additional user fields in Effect UI settings and configure their storage in Better Auth.
+---
+
+Use `authLayer` to describe extra fields for a custom Effect UI form. The installed EffectCN [SignUp](/docs/effectcn/components/auth/sign-up) still renders only name, email, username, and password. It does not read these descriptors or submit extra fields.
+
+## Usage
+
+Declare descriptors in your [Auth Layer](/docs/effect-ui/reference/auth-layer). A custom root can read the resolved descriptors from `AuthSettings`. App descriptors take precedence over plugin descriptors with the same name.
+
+```ts
+import { AuthSettings, authLayer } from "@better-auth-ui/effect-ui"
+import { createAuthClient } from "better-auth/client"
+import { Effect } from "effect"
+
+const authClient = createAuthClient()
+
+const settings = authLayer({
+  authClient,
+  additionalFields: [
+    { name: "themeLabel", label: "Theme label", type: "string", signUp: "above" },
+    {
+      name: "showWelcome",
+      label: "Show welcome",
+      type: "boolean",
+      inputType: "checkbox",
+      signUp: "below"
+    }
+  ]
+})
+
+export const fields = await Effect.runPromise(
+  AuthSettings.pipe(
+    Effect.map(({ additionalFields }) => additionalFields),
+    Effect.provide(settings)
+  )
+)
+```
+
+This reads configuration only. It does not render or validate a form, call Better Auth, or install a Sign Up command.
+
+## Field types
+
+Descriptors accept `"string"`, `"number"`, `"boolean"`, and `"date"`. Use the type to describe the expected value, not to enforce a server policy.
+
+## Input types
+
+Use `inputType` to describe a preferred control, such as `"textarea"` for a string, `"number"` for a number, `"checkbox"` for a boolean, or `"date"` for a date. A custom view decides which controls it supports and how to translate their values. The installed EffectCN Sign Up does not render those controls from descriptors.
+
+## Examples
+
+In the example above, a custom form could render `themeLabel` as text and `showWelcome` as a checkbox. The `signUp` values express placement preferences for that custom form; declaring them does not change the installed one.
+
+To persist either field, declare its name and type in Better Auth's [server-side `user.additionalFields`](https://www.better-auth.com/docs/concepts/database#extending-core-schema) configuration and update your database schema if needed. UI settings and the server schema are independent. Keep roles and permissions server-owned; never accept them from the registration form.
