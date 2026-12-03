@@ -29,6 +29,7 @@ import { VerifyEmailOtp } from "./components/auth/verify-email-otp"
 import { UserIdentity } from "./components/user/user-avatar"
 import { UserView } from "./components/user/user-view"
 import { mountUserMenus } from "./example-user-menu"
+import { hasPublicNavigation, mountPublicNavigation } from "./public-router"
 import {
   hasPasswordRecoveryOtpMarker,
   isCleanPage,
@@ -71,13 +72,20 @@ function start() {
       ? readAccountProfile(root)
       : undefined
   const home = url.pathname === "/"
-  if (home) root.className = "flex grow items-center justify-center px-4"
-  mountUserMenus({
+  const routed =
+    fixtureEnabled && !user && hasPublicNavigation(document.head, url)
+  if (home && !routed)
+    root.className = "flex grow items-center justify-center px-4"
+  const themes = mountUserMenus({
     user,
     header: document.querySelector<HTMLElement>("#account-menu"),
-    center: home ? root : null,
+    center: home && !routed ? root : null,
     fixtureEnabled
   })
+  if (routed) {
+    mountPublicNavigation(root, themes)
+    return
+  }
   if (home) return
   if (url.pathname === accountPath) {
     document.title = "Account · EffectCN Example"

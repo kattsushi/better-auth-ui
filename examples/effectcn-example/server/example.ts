@@ -9,6 +9,10 @@ import { readFile } from "node:fs/promises"
 import { DatabaseSync } from "node:sqlite"
 import { fixtureContinuationMeta } from "../src/auth-redirect.ts"
 import {
+  addPublicNavigationMarker,
+  isPublicNavigationPath
+} from "../src/public-navigation-meta.ts"
+import {
   isCleanPage,
   passwordRecoveryOtpMeta,
   passwordRecoveryOtpPath
@@ -221,8 +225,15 @@ function encodeProfile({ name, email }: { name: string; email: string }) {
 async function assets(
   path: string,
   fixtureMode: boolean,
-  recoveryAdmitted?: boolean,
-  profile?: { name: string; email: string }
+  {
+    recoveryAdmitted,
+    profile,
+    publicNavigation
+  }: {
+    recoveryAdmitted?: boolean
+    profile?: { name: string; email: string } | undefined
+    publicNavigation?: boolean
+  } = {}
 ) {
   if (
     path === "/" ||
@@ -240,6 +251,7 @@ async function assets(
       const marker = `<meta name="${name}" content="${content}">`
       html = html.replace("</head>", `${marker}</head>`)
     }
+    if (publicNavigation) html = addPublicNavigationMarker(html)
     if (recoveryAdmitted) {
       const { name, content } = passwordRecoveryOtpMeta
       html = html.replace(
@@ -256,7 +268,9 @@ async function assets(
     return new Response(html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        ...(path === "/" ? { "Cache-Control": "no-store" } : {}),
+        ...(path === "/" || publicNavigation !== undefined
+          ? { "Cache-Control": "no-store" }
+          : {}),
         ...(recoveryAdmitted === undefined ? {} : privateRecoveryPageHeaders)
       }
     })
@@ -372,7 +386,18 @@ export async function startExample(options: {
         }
       })
     }
-    const dispatch = async (request: Request, path: string) => {
+    // Recovery admission is tied to the document returned by the server.
+    const allowPublicNavigation = fixtureMode && !otpRecoveryEnabled
+    const readNavigationSession = (headers: Headers) =>
+      auth.api.getSession({
+        headers,
+        query: { disableCookieCache: true, disableRefresh: true }
+      })
+    const dispatch = async (
+      request: Request,
+      path: string,
+      requestTarget: string | undefined
+    ) => {
       if (fixtureMode && request.method === "POST") {
         if (path === `/api/auth${sendVerificationPath}`) {
           return fixtureVerificationResponse(
@@ -444,19 +469,25 @@ export async function startExample(options: {
           headers: { ...headers, "Content-Type": "text/html; charset=utf-8" }
         })
       }
-      if (path === "/" && fixtureMode && options.publicOrigin === undefined) {
-        const session = await auth.api.getSession({
-          headers: request.headers,
-          query: { disableCookieCache: true, disableRefresh: true }
-        })
+      const projectsHomeProfile =
+        path === "/" && fixtureMode && options.publicOrigin === undefined
+      const publicPage =
+        allowPublicNavigation &&
+        requestTarget === path &&
+        isPublicNavigationPath(path)
+      if (projectsHomeProfile || publicPage) {
+        const session = await readNavigationSession(request.headers)
         const profile =
-          session && session.session.userId === session.user.id
+          projectsHomeProfile &&
+          session &&
+          session.session.userId === session.user.id
             ? session.user
             : undefined
-        return (
-          (await assets(path, fixtureMode, undefined, profile)) ??
-          new Response(null, { status: 404 })
-        )
+        const page = await assets(path, fixtureMode, {
+          profile,
+          ...(publicPage ? { publicNavigation: session === null } : {})
+        })
+        return page ?? new Response(null, { status: 404 })
       }
       return (
         (await assets(path, fixtureMode)) ?? new Response(null, { status: 404 })
@@ -519,7 +550,7 @@ export async function startExample(options: {
           request.headers.get("Sec-Fetch-Site") !== "cross-site" &&
           isSignedOutRecoveryRequest(request.headers, authCookiePrefix)
         if (request.method === "GET" && (admit || path === signInPath)) {
-          return assets(path, fixtureMode, admit).then(
+          return assets(path, fixtureMode, { recoveryAdmitted: admit }).then(
             (response) => response ?? new Response(null, { status: 404 })
           )
         }
@@ -564,7 +595,7 @@ export async function startExample(options: {
             })
         })
       }
-      const run = () => dispatch(request, path)
+      const run = () => dispatch(request, path, requestTarget)
       // Order OTP, sign-out and session reads that can refresh/delete a session
       // against link operations, without changing their existing handlers.
       if (
@@ -580,6 +611,9 @@ export async function startExample(options: {
     }
     return {
       origin,
+      canUsePublicNavigation: async (headers: Headers) =>
+        allowPublicNavigation &&
+        (await readNavigationSession(headers)) === null,
       close: async () => {
         try {
           await closeServer()

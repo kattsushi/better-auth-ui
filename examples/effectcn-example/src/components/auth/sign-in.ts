@@ -40,7 +40,8 @@ export const SignInProps = Schema.Struct({
   rememberMe: Schema.optional(Schema.Boolean),
   previewLayout: Schema.optional(Schema.Boolean),
   exampleLayout: Schema.optional(Schema.Boolean),
-  recoveryHref: Schema.optional(Schema.String)
+  recoveryHref: Schema.optional(Schema.String),
+  signUpHref: Schema.optional(Schema.String)
 })
 
 export const SignInEvent = UiSchema.TaggedEnum({ SignedIn: {} })
@@ -157,6 +158,7 @@ export const SignIn = Html.component({
     const { exampleLayout, previewLayout, rememberMe } = h.props
     const recoveryHref =
       model.status === "idle" ? h.props.recoveryHref : undefined
+    const signUpHref = model.status === "idle" ? h.props.signUpHref : undefined
     const showAccountLayout = exampleLayout || previewLayout
     const disabled = model.status !== "idle"
     const pending = model.status === "pending"
@@ -600,13 +602,14 @@ export const SignIn = Html.component({
                 " ",
                 h.a
                   .attrs({
+                    href: signUpHref,
                     role: "link",
-                    "aria-disabled": "true",
-                    tabindex: exampleLayout ? "-1" : undefined
+                    "aria-disabled": signUpHref ? undefined : "true",
+                    tabindex: exampleLayout && !signUpHref ? "-1" : undefined
                   })
                   .class(
                     "underline underline-offset-4",
-                    exampleLayout && "pointer-events-none"
+                    exampleLayout && !signUpHref && "pointer-events-none"
                   )
                   .children(copy.signUp)
               )

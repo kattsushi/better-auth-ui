@@ -6,9 +6,8 @@ import {
   type UserTheme
 } from "./components/user/user-button"
 
-const themeKey = "effect-ui-kit-example.theme"
-
-function savedTheme(): UserTheme {
+function savedTheme(themeKey: string | undefined): UserTheme {
+  if (!themeKey) return "system"
   try {
     const value = window.localStorage.getItem(themeKey)
     if (value === "light" || value === "dark") return value
@@ -29,10 +28,12 @@ export function mountUserMenus({
   readonly center: HTMLElement | null
   readonly fixtureEnabled: boolean
 }) {
-  let theme = savedTheme()
+  const root = document.documentElement
+  const themeKey = root.dataset["themeStorageKey"]
+  let theme = savedTheme(themeKey)
   const dark = window.matchMedia("(prefers-color-scheme: dark)")
   const applyTheme = () => {
-    document.documentElement.dataset["mode"] =
+    root.dataset["mode"] =
       theme === "system" ? (dark.matches ? "dark" : "light") : theme
   }
   applyTheme()
@@ -45,15 +46,17 @@ export function mountUserMenus({
         ...(fixtureEnabled && { signUpHref: "/auth/sign-up" })
       }
   const mounts: (() => void)[] = []
-  const onEmit = ({ theme: next }: { readonly theme: UserTheme }) => {
+  const listeners = new Set<(theme: UserTheme) => void>()
+  const setTheme = (next: UserTheme) => {
     theme = next
     try {
-      window.localStorage.setItem(themeKey, theme)
+      if (themeKey) window.localStorage.setItem(themeKey, theme)
     } catch {
       // Retain the current theme even when storage is disabled.
     }
     applyTheme()
     for (const sync of mounts) sync()
+    for (const listener of listeners) listener(theme)
   }
   const mount = (
     element: HTMLElement | null,
@@ -70,7 +73,9 @@ export function mountUserMenus({
         {
           key,
           head: false,
-          onEmit
+          onEmit: ({ theme: next }) => {
+            setTheme(next)
+          }
         }
       )
       mounts.push(() => {
@@ -91,4 +96,14 @@ export function mountUserMenus({
       })
     )
   )
+  return {
+    getTheme: () => theme,
+    setTheme,
+    subscribe(listener: (theme: UserTheme) => void) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    }
+  }
 }

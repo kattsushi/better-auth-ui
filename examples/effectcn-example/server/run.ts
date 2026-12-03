@@ -1,5 +1,10 @@
+import { readFile } from "node:fs/promises"
 import { fixtureContinuationMeta } from "../src/auth-redirect.ts"
 import { passwordRecoveryOtpPath } from "../src/password-recovery-otp-route.ts"
+import {
+  addPublicNavigationMarker,
+  isPublicNavigationPath
+} from "../src/public-navigation-meta.ts"
 import { verifyEmailLinkPath } from "../src/verify-email-link-route.ts"
 import { hostname, startExample } from "./example.ts"
 
@@ -56,6 +61,45 @@ if (dev) {
         },
         database === "fixture" && {
           name: "effect-ui-fixture-continuation",
+          configureServer(server) {
+            server.middlewares.use((request, response, next) => {
+              const path = request.url
+              if (
+                request.method !== "GET" ||
+                !path ||
+                !isPublicNavigationPath(path)
+              ) {
+                next()
+                return
+              }
+              const headers = new Headers()
+              if (request.headers.cookie)
+                headers.set("Cookie", request.headers.cookie)
+              void (async () => {
+                try {
+                  if (!(await backend.canUsePublicNavigation(headers))) {
+                    next()
+                    return
+                  }
+                  const index = await readFile(
+                    new URL("../index.html", import.meta.url),
+                    "utf8"
+                  )
+                  const html = await server.transformIndexHtml(
+                    path,
+                    addPublicNavigationMarker(index)
+                  )
+                  response.writeHead(200, {
+                    "Content-Type": "text/html; charset=utf-8",
+                    "Cache-Control": "no-store"
+                  })
+                  response.end(html)
+                } catch (error) {
+                  next(error)
+                }
+              })()
+            })
+          },
           transformIndexHtml: () => [
             {
               tag: "meta",

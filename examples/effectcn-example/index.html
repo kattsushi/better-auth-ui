@@ -1,8 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme-storage-key="effect-ui-kit-example.theme">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Set the theme before the body paints, independently of the app bundle.
+      ;(() => {
+        const root = document.documentElement
+        let saved
+        try {
+          saved = window.localStorage.getItem(root.dataset.themeStorageKey)
+        } catch {
+          // System mode still works when storage is unavailable.
+        }
+        root.dataset.mode =
+          saved === "light" || saved === "dark"
+            ? saved
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light"
+      })()
+    </script>
     <title>Sign In · EffectCN Example</title>
   </head>
   <body
@@ -12,7 +31,7 @@
       <div
         class="mx-auto flex min-h-[74px] items-center justify-between gap-2 px-4 py-3 md:px-6"
       >
-        <div class="flex items-center gap-2.5">
+        <a href="/" class="flex items-center gap-2.5" aria-label="Home">
           <svg
             class="size-5 shrink-0"
             fill="none"
@@ -27,7 +46,7 @@
             />
           </svg>
           <h1 class="text-base">BETTER-AUTH. UI</h1>
-        </div>
+        </a>
         <div class="flex shrink-0 items-center gap-2">
           <button
             type="button"

@@ -115,7 +115,8 @@ it("shows the real example composition without activating unsupported actions", 
     )
     try {
       const page = await browser.newPage()
-      const signIn = new URL("/auth/sign-in", example.origin).href
+      // Decorated URLs keep the server document and its legacy placeholders.
+      const signIn = new URL("/auth/sign-in?view=document", example.origin).href
       await page.goto(signIn)
       const email = page.getByLabel("Email", { exact: true })
       await email.fill(fixture.email)
