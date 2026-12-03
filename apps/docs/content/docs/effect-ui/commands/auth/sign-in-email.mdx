@@ -29,13 +29,13 @@ Run `submit(...)` from `update` with `$.run`. Send a result message instead of p
 ## Layer
 
 ```ts
-import { SignInEmail, authLayer } from "@better-auth-ui/effect-ui"
+import { AuthSettings, SignInEmail } from "@better-auth-ui/effect-ui"
 import { createAuthClient } from "better-auth/client"
 import { Layer } from "effect"
 
 const authClient = createAuthClient()
 export const credentials = SignInEmail.layer.pipe(
-  Layer.provideMerge(authLayer({ authClient }))
+  Layer.provideMerge(AuthSettings.layer({ authClient }))
 )
 ```
 

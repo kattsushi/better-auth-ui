@@ -6,13 +6,13 @@ description: Check the current Better Auth session without exposing identity.
 ## Usage
 
 ```ts
-import { SessionStatus, authLayer } from "@better-auth-ui/effect-ui"
+import { AuthSettings, SessionStatus } from "@better-auth-ui/effect-ui"
 import { createAuthClient } from "better-auth/client"
 import { Effect, Layer } from "effect"
 
 const authClient = createAuthClient()
 const layer = SessionStatus.layer.pipe(
-  Layer.provideMerge(authLayer({ authClient }))
+  Layer.provideMerge(AuthSettings.layer({ authClient }))
 )
 export const status = await Effect.runPromise(
   SessionStatus.make().effect.pipe(Effect.provide(layer))

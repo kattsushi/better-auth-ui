@@ -25,22 +25,25 @@ it("validates, dispatches one command, recovers from rejection and emits accepta
 
         story
           .send(submit("  synthetic@example.test  ", "synthetic-password"))
-          .expectExact(SignInEmail)
+          .expectExact(
+            SignInEmail.make({
+              email: Redacted.make("synthetic@example.test"),
+              password: Redacted.make("synthetic-password"),
+              rememberMe: true
+            })
+          )
         expect(story.model.status).toBe("pending")
         expect(story.model.emailError).toBeUndefined()
         expect(story.model.passwordError).toBeUndefined()
         expect(JSON.stringify(story.model)).not.toContain("synthetic")
-        story.resolve(
-          SignInEmail,
-          SignInMessage.Rejected({ reason: "credentials" })
-        )
+        story.resolve(SignInEmail, { _tag: "Rejected", reason: "credentials" })
         expect(story.model.status).toBe("idle")
         expect(story.model.error).toBe("credentials")
 
         story
           .send(submit("synthetic@example.test", "synthetic-password"))
           .expectExact(SignInEmail)
-        story.resolve(SignInEmail, SignInMessage.Accepted())
+        story.resolve(SignInEmail, { _tag: "Accepted" })
         expect(story.model.status).toBe("accepted")
         story.emitted(SignInEvent.SignedIn())
       })

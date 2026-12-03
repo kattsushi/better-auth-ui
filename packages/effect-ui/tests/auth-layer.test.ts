@@ -29,7 +29,9 @@ const translated = defineAuthLocale({
 
 function settings(options: Omit<AuthLayerOptions, "authClient"> = {}) {
   return Effect.runPromise(
-    AuthSettings.pipe(Effect.provide(authLayer({ authClient, ...options })))
+    AuthSettings.pipe(
+      Effect.provide(AuthSettings.layer({ authClient, ...options }))
+    )
   )
 }
 
@@ -40,6 +42,22 @@ it("provides English settings and no plugins by default, without calling Better 
   expect(resolved.localization.auth.signIn).toBe("Sign In")
   expect(resolved.plugins).toEqual([])
   expect(resolved.additionalFields).toEqual([])
+  expect(requests).toBe(0)
+})
+
+it("keeps the legacy factory equivalent to the static Layer", async () => {
+  const options = {
+    locale: translated,
+    localization: { auth: { signIn: "Acceder" } }
+  }
+  // oxlint-disable-next-line typescript/no-deprecated -- Exercise the public compatibility export.
+  const layer = authLayer({ authClient, ...options })
+  const legacy = await Effect.runPromise(
+    AuthSettings.pipe(Effect.provide(layer))
+  )
+
+  expect(legacy).toEqual(await settings(options))
+  expect(legacy.authClient).toBe(authClient)
   expect(requests).toBe(0)
 })
 

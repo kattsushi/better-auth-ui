@@ -6,13 +6,13 @@ description: Sign out the current Better Auth session and verify the result.
 ## Usage
 
 ```ts
-import { SignOut, authLayer } from "@better-auth-ui/effect-ui"
+import { AuthSettings, SignOut } from "@better-auth-ui/effect-ui"
 import { createAuthClient } from "better-auth/client"
 import { Effect, Layer } from "effect"
 
 const authClient = createAuthClient()
 const layer = SignOut.layer.pipe(
-  Layer.provideMerge(authLayer({ authClient }))
+  Layer.provideMerge(AuthSettings.layer({ authClient }))
 )
 export const outcome = await Effect.runPromise(
   SignOut.make().effect.pipe(Effect.provide(layer))

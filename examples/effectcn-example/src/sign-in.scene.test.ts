@@ -3,7 +3,7 @@ import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing"
 import { Locator } from "@effect/ui/testing"
 import { Effect } from "effect"
 import { expect, it } from "vitest"
-import { SignIn, SignInMessage } from "./components/auth/sign-in"
+import { SignIn } from "./components/auth/sign-in"
 
 const email = HtmlLocator.label("Email")
 const password = HtmlLocator.label("Password", { exact: true })
@@ -35,13 +35,12 @@ it("locks the credential fields until a rejected request settles", () =>
           .toBeDisabled()
           .expect(password)
           .toBeDisabled()
-          .resolve(
-            SignInEmail,
-            SignInMessage.Rejected({ reason: "credentials" })
-          )
+          .resolve(SignInEmail, { _tag: "Rejected", reason: "credentials" })
           .expect(Locator.text("Invalid email or password"))
           .toExist()
           .expect(submit)
+          .toBeDisabled(false)
+          .expect(email)
           .toBeDisabled(false)
           .expect(password)
           .toBeDisabled(false)

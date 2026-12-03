@@ -42,7 +42,31 @@ type AuthSettingsValue = Readonly<
 export class AuthSettings extends Context.Service<
   AuthSettings,
   AuthSettingsValue
->()("@better-auth-ui/effect-ui/AuthSettings") {}
+>()("@better-auth-ui/effect-ui/AuthSettings") {
+  /** Reuses Core defaults and plugin resolution without installing auth commands. */
+  static layer(options: AuthLayerOptions): Layer.Layer<AuthSettings> {
+    return Layer.sync(AuthSettings, () => {
+      const {
+        additionalFields: appFields,
+        plugins: appPlugins,
+        ...config
+      } = options
+      const { authClient, locale, localization, plugins, additionalFields } =
+        resolveAuthConfig({
+          ...config,
+          plugins: appPlugins?.map((plugin) => normalizePlugin(plugin)) ?? [],
+          ...(appFields && { additionalFields: [...appFields] })
+        })
+      return {
+        authClient,
+        locale,
+        localization,
+        plugins,
+        additionalFields: additionalFields ?? []
+      }
+    })
+  }
+}
 
 function normalizePlugin({
   additionalFields,
@@ -70,30 +94,4 @@ function normalizePlugin({
     })
   }
   return plugin
-}
-
-/** Reuses Core defaults and plugin resolution without installing auth commands. */
-export function authLayer(
-  options: AuthLayerOptions
-): Layer.Layer<AuthSettings> {
-  return Layer.sync(AuthSettings, () => {
-    const {
-      additionalFields: appFields,
-      plugins: appPlugins,
-      ...config
-    } = options
-    const { authClient, locale, localization, plugins, additionalFields } =
-      resolveAuthConfig({
-        ...config,
-        plugins: appPlugins?.map((plugin) => normalizePlugin(plugin)) ?? [],
-        ...(appFields && { additionalFields: [...appFields] })
-      })
-    return {
-      authClient,
-      locale,
-      localization,
-      plugins,
-      additionalFields: additionalFields ?? []
-    }
-  })
 }

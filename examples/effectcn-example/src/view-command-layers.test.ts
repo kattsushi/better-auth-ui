@@ -2,8 +2,7 @@ import {
   AuthSettings,
   SessionStatus,
   SignInEmail,
-  SignOut as SignOutCommand,
-  authLayer
+  SignOut as SignOutCommand
 } from "@better-auth-ui/effect-ui"
 import { createAuthClient } from "better-auth/client"
 import { Effect, Layer, Option } from "effect"
@@ -14,7 +13,9 @@ import { signOutViewLayer } from "./components/auth/sign-out"
 const authClient = createAuthClient()
 
 function inspect<A>(viewLayer: Layer.Layer<A, never, AuthSettings>) {
-  const layers = viewLayer.pipe(Layer.provideMerge(authLayer({ authClient })))
+  const layers = viewLayer.pipe(
+    Layer.provideMerge(AuthSettings.layer({ authClient }))
+  )
   return Effect.runPromise(
     Effect.gen(function* () {
       const settings = yield* AuthSettings

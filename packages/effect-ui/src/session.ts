@@ -14,7 +14,7 @@ export class SessionStatus extends Command.Service<SessionStatus>()(
   "auth/SessionStatus",
   { success: SessionState }
 ) {
-  /** Use the application client supplied by authLayer. */
+  /** Use the application client supplied by `AuthSettings.layer`. */
   static readonly layer: Layer.Layer<SessionStatus, never, AuthSettings> =
     Layer.unwrap(
       Effect.map(AuthSettings, ({ authClient }) =>
@@ -26,7 +26,7 @@ export class SessionStatus extends Command.Service<SessionStatus>()(
 export class SignOut extends Command.Service<SignOut>()("auth/SignOut", {
   success: SignOutOutcome
 }) {
-  /** Use the application client supplied by authLayer. */
+  /** Use the application client supplied by `AuthSettings.layer`. */
   static readonly layer: Layer.Layer<SignOut, never, AuthSettings> =
     Layer.unwrap(
       Effect.map(AuthSettings, ({ authClient }) => signOutLayer(authClient))

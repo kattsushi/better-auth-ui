@@ -5,7 +5,7 @@ import {
   getAuthErrorCode,
   type SignInEmailParams
 } from "@better-auth-ui/core/credentials"
-import { AuthSettings } from "./auth-layer"
+import { AuthSettings, type AuthLayerOptions } from "./auth-layer"
 
 export {
   localization,
@@ -22,7 +22,14 @@ export {
   signOutLayer
 } from "./session"
 
-export { AuthSettings, type AuthLayerOptions, authLayer } from "./auth-layer"
+export { AuthSettings, type AuthLayerOptions } from "./auth-layer"
+
+/** @deprecated Use `AuthSettings.layer(options)` instead. */
+export function authLayer(
+  options: AuthLayerOptions
+): Layer.Layer<AuthSettings> {
+  return AuthSettings.layer(options)
+}
 export {
   SignUpEmail,
   SignUpEmailDetailed,
@@ -99,7 +106,7 @@ export class SignInEmail extends Command.Service<SignInEmail>()(
     success: SignInOutcome
   }
 ) {
-  /** Use the application client supplied by authLayer. */
+  /** Use the application client supplied by `AuthSettings.layer`. */
   static readonly layer: Layer.Layer<SignInEmail, never, AuthSettings> =
     Layer.unwrap(
       Effect.map(AuthSettings, ({ authClient }) => signInEmailLayer(authClient))

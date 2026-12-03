@@ -6,10 +6,10 @@ import {
   SessionStatus,
   SignInEmail,
   SignOut,
-  authLayer
+  signInEmailLayer
 } from "../src"
 
-it("composes Sign In, session status, and Sign Out from one app client", async () => {
+function authFixture() {
   let signedIn = false
   const subject = "synthetic-account"
   const requests: string[] = []
@@ -48,11 +48,16 @@ it("composes Sign In, session status, and Sign Out from one app client", async (
       }
     }
   })
+  return { authClient, requests }
+}
+
+it("composes Sign In, session status, and Sign Out from one app client", async () => {
+  const { authClient, requests } = authFixture()
   const layers = Layer.mergeAll(
     SignInEmail.layer,
     SessionStatus.layer,
     SignOut.layer
-  ).pipe(Layer.provideMerge(authLayer({ authClient })))
+  ).pipe(Layer.provideMerge(AuthSettings.layer({ authClient })))
 
   await Effect.runPromise(
     Effect.gen(function* () {
@@ -83,4 +88,19 @@ it("composes Sign In, session status, and Sign Out from one app client", async (
     "/api/auth/get-session",
     "/api/auth/get-session"
   ])
+})
+
+it("keeps the direct Sign In adapter usable without settings", async () => {
+  const { authClient, requests } = authFixture()
+
+  const result = await Effect.runPromise(
+    SignInEmail.make({
+      email: Redacted.make("synthetic@example.test"),
+      password: Redacted.make("synthetic-password"),
+      rememberMe: false
+    }).effect.pipe(Effect.provide(signInEmailLayer(authClient)))
+  )
+
+  expect(result).toEqual({ _tag: "Accepted" })
+  expect(requests).toEqual(["/api/auth/sign-in/email", "/api/auth/get-session"])
 })

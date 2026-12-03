@@ -45,13 +45,15 @@ if [[ "$item" == */auth-view.json ]]; then
   cmp "$app/src/components/auth/auth.ts" "$consumer/src/components/auth/auth.ts"
   test ! -e "$consumer/src/components/auth/sign-out.ts"
   tee "$consumer/src/check-auth-view-layer.ts" > /dev/null <<'TS'
-import { AuthSettings, SessionStatus, SignInEmail, SignOut, authLayer } from "@better-auth-ui/effect-ui"
+import { AuthSettings, SessionStatus, SignInEmail, SignOut } from "@better-auth-ui/effect-ui"
 import { createAuthClient } from "better-auth/client"
 import { Effect, Layer, Option } from "effect"
 import { authViewLayer } from "./components/auth/auth"
 
 const authClient = createAuthClient()
-const layers = authViewLayer.pipe(Layer.provideMerge(authLayer({ authClient })))
+const layers = Layer.mergeAll(authViewLayer).pipe(
+  Layer.provideMerge(AuthSettings.layer({ authClient }))
+)
 await Effect.runPromise(Effect.gen(function* () {
   if ((yield* AuthSettings).authClient !== authClient) throw new Error("Expected the shared client")
   if (Option.isNone(yield* Effect.serviceOption(SignInEmail))) throw new Error("Missing SignInEmail")

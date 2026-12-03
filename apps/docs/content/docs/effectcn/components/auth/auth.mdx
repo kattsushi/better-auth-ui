@@ -19,19 +19,17 @@ import { Auth } from "@/components/auth/auth"
 view: (h) => Auth(h, { onEmit: { SignedIn: () => undefined } })
 ```
 
-Provide the [SignInEmail Layer](/docs/effect-ui/commands/auth/sign-in-email) when launching the app. Auth currently renders only SignIn.
+At the app root, compose the installed `authViewLayer` with `AuthSettings.layer({ authClient })` as shown in [Mount Auth](/docs/effectcn#mount-auth). The view Layer supplies only the [email sign-in command](/docs/effect-ui/commands/auth/sign-in-email); do not add a second adapter for it.
 
 ## Installation
 
-Use the existing hosted registry:
+Generate the [standard local registry](/docs/effectcn#install-auth) from your checkout, then add its Auth item:
 
 ```npm
-npx shadcn@latest add https://better-auth-ui.com/r/effect-ui-kit/auth-view.json
+npx shadcn@latest add /absolute/path/to/registry/auth-view.json
 ```
 
-For direct EffectCN primitives, follow the [local opt-in Quick Start](/docs/effectcn#local-opt-in-with-effectcn) and add its generated `auth-view.json`. Both variants install Auth with Sign In only.
-
-The installed `auth.ts` also exports `authViewLayer`, which provides the form's email sign-in Command. See the [Quick Start](/docs/effectcn) to provide the application's client.
+For direct EffectCN primitives, follow the [local opt-in Quick Start](/docs/effectcn#local-opt-in-with-effectcn) and add its generated `auth-view.json`. Both variants install Auth with Sign In only and export `authViewLayer` from the installed `auth.ts`.
 
 ## Props
 

@@ -71,7 +71,7 @@ npx shadcn@latest add /absolute/path/to/registry/user-button.json
 In `src/main.ts`, use your Better Auth client to provide settings to the installed view. The example assumes the default `/api/auth` path on the same origin.
 
 ```ts
-import { authLayer } from "@better-auth-ui/effect-ui"
+import { AuthSettings } from "@better-auth-ui/effect-ui"
 import { BrowserHost } from "@effect/ui/html"
 import { createAuthClient } from "better-auth/client"
 import { Effect, Layer } from "effect"
@@ -88,7 +88,7 @@ const authClient = createAuthClient({
 const layers = Layer.mergeAll(
   authViewLayer,
   // Add command layers for installed plugins or optional features here.
-).pipe(Layer.provideMerge(authLayer({ authClient })))
+).pipe(Layer.provideMerge(AuthSettings.layer({ authClient })))
 
 const container = document.getElementById("app")
 if (!container) throw new Error("Missing Auth mount element")

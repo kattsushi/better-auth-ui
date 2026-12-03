@@ -3,20 +3,20 @@ title: Additional Fields
 description: Describe additional user fields in Effect UI settings and configure their storage in Better Auth.
 ---
 
-Use `authLayer` to describe extra fields for a custom Effect UI form. The installed EffectCN [SignUp](/docs/effectcn/components/auth/sign-up) still renders only name, email, username, and password. It does not read these descriptors or submit extra fields.
+Use `AuthSettings.layer` to describe extra fields for a custom Effect UI form. The installed EffectCN [SignUp](/docs/effectcn/components/auth/sign-up) still renders only name, email, username, and password. It does not read these descriptors or submit extra fields.
 
 ## Usage
 
 Declare descriptors in your [Auth Layer](/docs/effect-ui/reference/auth-layer). A custom root can read the resolved descriptors from `AuthSettings`. App descriptors take precedence over plugin descriptors with the same name.
 
 ```ts
-import { AuthSettings, authLayer } from "@better-auth-ui/effect-ui"
+import { AuthSettings } from "@better-auth-ui/effect-ui"
 import { createAuthClient } from "better-auth/client"
 import { Effect } from "effect"
 
 const authClient = createAuthClient()
 
-const settings = authLayer({
+const settings = AuthSettings.layer({
   authClient,
   additionalFields: [
     { name: "themeLabel", label: "Theme label", type: "string", signUp: "above" },

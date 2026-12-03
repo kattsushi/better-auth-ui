@@ -8,13 +8,13 @@ description: Add Better Auth email sign-in, registration and verification, sessi
 `@better-auth-ui/effect-ui` is the CSS-free integration for Effect UI. It exposes typed Commands and Layers for the vanilla Better Auth client. Use a same-origin Better Auth handler.
 
 ```ts
-import { SignInEmail, authLayer } from "@better-auth-ui/effect-ui"
+import { AuthSettings, SignInEmail } from "@better-auth-ui/effect-ui"
 import { createAuthClient } from "better-auth/client"
 import { Layer } from "effect"
 
 const authClient = createAuthClient()
 export const credentials = SignInEmail.layer.pipe(
-  Layer.provideMerge(authLayer({ authClient }))
+  Layer.provideMerge(AuthSettings.layer({ authClient }))
 )
 ```
 

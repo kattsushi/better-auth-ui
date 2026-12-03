@@ -1,10 +1,10 @@
 import {
+  AuthSettings,
   requestPasswordResetOtpLayer,
   resetPasswordOtpLayer,
   sendVerificationEmailLayer,
   sendVerificationOtpLayer,
   sessionStatusLayer,
-  signInEmailLayer,
   signOutLayer,
   signUpEmailLayer,
   verifyEmailOtpLayer
@@ -19,7 +19,7 @@ import {
   redirectAfterSession,
   redirectAfterSignIn
 } from "./auth-redirect"
-import { Auth } from "./components/auth/auth"
+import { Auth, authViewLayer } from "./components/auth/auth"
 import { AuthRedirect } from "./components/auth/auth-redirect"
 import { PasswordRecoveryOtp } from "./components/auth/password-recovery-otp"
 import { SignOut } from "./components/auth/sign-out"
@@ -208,6 +208,9 @@ function start() {
     Effect.runFork(Layer.launch(app))
     return
   }
+  const layers = Layer.mergeAll(authViewLayer).pipe(
+    Layer.provideMerge(AuthSettings.layer({ authClient: client }))
+  )
   const app = BrowserHost.mount(
     Auth,
     {
@@ -223,7 +226,7 @@ function start() {
         window.location.assign(redirectAfterSignIn(url, fixtureEnabled))
       }
     }
-  ).pipe(Layer.provide(signInEmailLayer(client)))
+  ).pipe(Layer.provide(layers))
   Effect.runFork(Layer.launch(app))
 }
 
