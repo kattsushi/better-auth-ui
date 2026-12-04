@@ -73,6 +73,31 @@ it.each([
           `${copy.passwordStrength}: ${copy.passwordStrong}`
         )
         expect(await meter.locator('[data-filled="strong"]').count()).toBe(4)
+        const appearance = await status.evaluate((label) => {
+          const bars = label.parentElement?.firstElementChild
+          const level = label.querySelector(
+            '[data-slot="password-strength-rating"]'
+          )
+          return {
+            gap: bars
+              ? label.getBoundingClientRect().top -
+                bars.getBoundingClientRect().bottom
+              : null,
+            labelWeight: getComputedStyle(label).fontWeight,
+            level: level?.textContent ?? null,
+            levelWeight: level ? getComputedStyle(level).fontWeight : null,
+            levelUsesForeground: level
+              ? getComputedStyle(level).color !== getComputedStyle(label).color
+              : false
+          }
+        })
+        expect(appearance).toEqual({
+          gap: 6,
+          labelWeight: "400",
+          level: copy.passwordStrong,
+          levelWeight: "500",
+          levelUsesForeground: true
+        })
         await password.fill("")
         expect(await meter.isHidden()).toBe(true)
         expect(await status.textContent()).toBe("")

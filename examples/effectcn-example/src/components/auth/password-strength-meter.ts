@@ -20,10 +20,13 @@ export const ObservePasswordStrength = Mount.make(
     const input = meter.parentElement?.querySelector<HTMLInputElement>(
       'input[autocomplete="new-password"]'
     )
-    const status = meter.querySelector("p")
-    if (!input || !status) return Effect.succeed(Component.noop)
+    const title = meter.querySelector('[data-slot="password-strength-title"]')
+    const rating = meter.querySelector('[data-slot="password-strength-rating"]')
+    if (!input || !title || !rating) return Effect.succeed(Component.noop)
 
-    const segments = meter.querySelectorAll("span")
+    const segments = meter.querySelectorAll<HTMLSpanElement>(
+      'span[data-slot="password-strength-segment"]'
+    )
     const labels = {
       weak: copy.passwordWeak,
       fair: copy.passwordFair,
@@ -36,9 +39,10 @@ export const ObservePasswordStrength = Mount.make(
         minLength
       })
       meter.hidden = level === "empty"
-      const text =
-        level === "empty" ? "" : `${copy.passwordStrength}: ${labels[level]}`
-      if (status.textContent !== text) status.textContent = text
+      const titleText = level === "empty" ? "" : `${copy.passwordStrength}: `
+      const ratingText = level === "empty" ? "" : labels[level]
+      if (title.textContent !== titleText) title.textContent = titleText
+      if (rating.textContent !== ratingText) rating.textContent = ratingText
       segments.forEach((segment, index) => {
         if (index < score) segment.dataset["filled"] = level
         else delete segment.dataset["filled"]
@@ -78,6 +82,7 @@ export function renderPasswordStrengthMeter<Msg>(
 ) {
   return h.div
     .attrs({ "data-slot": "password-strength-meter", hidden: "" })
+    .class("flex flex-col gap-1.5")
     .onMount(
       ObservePasswordStrength({
         copy: {
@@ -95,7 +100,12 @@ export function renderPasswordStrengthMeter<Msg>(
         .attr("aria-hidden", "true")
         .class("flex gap-1")
         .children(
-          ...segmentKeys.map((key) => h.span.key(key).class(segmentClass))
+          ...segmentKeys.map((key) =>
+            h.span
+              .key(key)
+              .attr("data-slot", "password-strength-segment")
+              .class(segmentClass)
+          )
         ),
       h.p
         .attrs({
@@ -104,5 +114,11 @@ export function renderPasswordStrengthMeter<Msg>(
           "aria-atomic": "true"
         })
         .class("text-xs text-muted-foreground")
+        .children(
+          h.span.attr("data-slot", "password-strength-title"),
+          h.span
+            .attr("data-slot", "password-strength-rating")
+            .class("font-medium text-foreground")
+        )
     )
 }
