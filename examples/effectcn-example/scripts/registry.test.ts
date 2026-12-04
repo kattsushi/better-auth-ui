@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url"
 const builder = fileURLToPath(new URL("./build-registry.ts", import.meta.url))
 
 type Item = {
+  dependencies?: string[]
   registryDependencies?: string[]
   files: { path: string; target: string; content: string }[]
 }
@@ -81,6 +82,24 @@ await test("Auth and standalone items build from src alone with exact dependenci
     const output = join(scratch, "payloads")
     run("--local", output)
     const read = (name: string) => readItem(output, name)
+    for (const name of [
+      "sign-in",
+      "button",
+      "field",
+      "input",
+      "checkbox",
+      "separator",
+      "toaster"
+    ]) {
+      const { dependencies = [] } = await read(name)
+      assert.deepEqual(
+        dependencies.filter((dependency) =>
+          /^(?:effect|@effect\/ui(?:-kit)?)@/u.test(dependency)
+        ),
+        ["effect@4.2.0"],
+        name
+      )
+    }
     assert.deepEqual((await read("auth-view")).registryDependencies, [
       join(output, "sign-in.json")
     ])

@@ -1,6 +1,6 @@
-import type { View } from "@effect/ui"
-import type { Html } from "@effect/ui/html"
-import { ToastProvider } from "@effect/ui-kit"
+import type { View } from "effect/ui"
+import type { Html } from "effect/ui/html"
+import { ToastProvider } from "effect/ui/kit"
 import {
   Toast,
   ToastClose,

@@ -2,7 +2,7 @@ import {
   Separator as KitSeparator,
   type SeparatorElement,
   type SeparatorProps
-} from "@effect/ui-kit"
+} from "effect/ui/kit"
 import { cn } from "#lib/cn"
 
 const base =

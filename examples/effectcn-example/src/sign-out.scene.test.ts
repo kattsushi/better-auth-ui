@@ -1,6 +1,6 @@
 import { SignOut as SignOutCommand } from "@better-auth-ui/effect-ui"
-import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing"
-import { Locator } from "@effect/ui/testing"
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
+import { Locator } from "effect/ui/testing"
 import { Effect } from "effect"
 import { expect, it } from "vitest"
 import { SignOut, SignOutEvent } from "./components/auth/sign-out"

@@ -8,7 +8,7 @@ import { Step, Steps } from "fumadocs-ui/components/steps"
 
 ## Prerequisites
 
-- [Effect UI SDK](/docs/effect-ui) in your application.
+- `effect@4.2.0` and the [Better Auth Effect UI SDK](/docs/effect-ui) in your application. Effect includes UI, HTML, and Kit; no separate UI or Kit package is needed.
 - [Better Auth](https://www.better-auth.com/docs/installation) with email and password sign-in enabled.
 - [shadcn/ui and Tailwind CSS](https://ui.shadcn.com/docs/installation) configured in your project.
 
@@ -72,7 +72,7 @@ In `src/main.ts`, use your Better Auth client to provide settings to the install
 
 ```ts
 import { AuthSettings } from "@better-auth-ui/effect-ui"
-import { BrowserHost } from "@effect/ui/html"
+import { BrowserHost } from "effect/ui/html"
 import { createAuthClient } from "better-auth/client"
 import { Effect, Layer } from "effect"
 import { Auth, authViewLayer } from "./components/auth/auth"
@@ -160,7 +160,19 @@ In the consumer, add Auth with the pinned CLI. The local Auth item also installs
 bun --no-env-file x shadcn@4.23.1 add /absolute/path/to/registry/auth-view.json --yes
 ```
 
-[Import the Tailwind entry and Nova overlay for the local install](/docs/effectcn/concepts/styling#local-effectcn-install), then use the same mount below.
+#### Update imports in the installed primitives
+
+The upstream EffectCN registry may still write the former standalone UI imports in `src/ui`. In the primitives you just installed, replace these specifiers if present, including after reinstalls:
+
+| Old import | Effect 4.2.0 import |
+| --- | --- |
+| `@effect/ui` | `effect/ui` |
+| `@effect/ui/html` | `effect/ui/html` |
+| `@effect/ui-kit` | `effect/ui/kit` |
+
+This applies to Button, Field, Input, Checkbox, Separator, and Toast if you install it. Keep the same Effect runtime for the SDK and the primitives. The standard registry already uses the updated imports and needs no manual changes.
+
+[Import the Tailwind entry and Nova overlay for the local install](/docs/effectcn/concepts/styling#local-effectcn-install), then use the [same Auth mount](#mount-auth).
 
 ## Prompt for coding agents
 

@@ -2,8 +2,8 @@ import {
   SignOut as SignOutCommand,
   SignOutOutcome
 } from "@better-auth-ui/effect-ui"
-import { Command, UiSchema } from "@effect/ui"
-import { Html } from "@effect/ui/html"
+import { Command, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { Schema } from "effect"
 
 /** Commands required by the separately installed SignOut view. */

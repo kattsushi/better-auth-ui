@@ -2,8 +2,8 @@ import {
   SendVerificationEmail,
   SendVerificationEmailOutcome
 } from "@better-auth-ui/effect-ui"
-import { Command, UiSchema } from "@effect/ui"
-import { Html } from "@effect/ui/html"
+import { Command, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { Schema } from "effect"
 import { Button } from "#ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card"

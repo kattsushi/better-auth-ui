@@ -1,5 +1,5 @@
 import { RequestPasswordReset } from "@better-auth-ui/effect-ui"
-import { Story } from "@effect/ui/testing"
+import { Story } from "effect/ui/testing"
 import { Effect, Redacted } from "effect"
 import { expect, it } from "vitest"
 import {

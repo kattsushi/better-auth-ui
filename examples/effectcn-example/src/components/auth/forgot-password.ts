@@ -3,9 +3,9 @@ import {
   RequestPasswordResetOutcome,
   validateEmailAddress
 } from "@better-auth-ui/effect-ui"
-import { Command, UiSchema } from "@effect/ui"
-import { Html } from "@effect/ui/html"
-import { Field } from "@effect/ui-kit"
+import { Command, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { Field } from "effect/ui/kit"
 import { Redacted, Schema } from "effect"
 import { Button } from "#ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card"

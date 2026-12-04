@@ -80,7 +80,7 @@ if [[ "$item" == */auth-view.json ]]; then
 fi
 tee "$consumer/src/main.ts" > /dev/null <<TS
 import { SignInEmail } from "@better-auth-ui/effect-ui"
-import { BrowserHost } from "@effect/ui/html"
+import { BrowserHost } from "effect/ui/html"
 import { Effect, Layer } from "effect"
 import { locallyEdited } from "./components/auth/sign-in"
 import { $component_export as Entry } from "./components/auth/$entry"

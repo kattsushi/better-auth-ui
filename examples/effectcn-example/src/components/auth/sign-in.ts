@@ -5,9 +5,9 @@ import {
   validateEmailAddress,
   validateStringLength
 } from "@better-auth-ui/effect-ui"
-import { Command, UiSchema } from "@effect/ui"
-import { Html, HtmlCommand } from "@effect/ui/html"
-import { Checkbox, Field } from "@effect/ui-kit"
+import { Command, UiSchema } from "effect/ui"
+import { Html, HtmlCommand } from "effect/ui/html"
+import { Checkbox, Field } from "effect/ui/kit"
 import { Match, Redacted, Schema } from "effect"
 import { Button } from "#ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card"

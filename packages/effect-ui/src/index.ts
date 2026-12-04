@@ -1,4 +1,4 @@
-import { Command } from "@effect/ui"
+import { Command } from "effect/ui"
 import { Effect, Layer, Redacted, Schema } from "effect"
 import {
   type AuthClient,

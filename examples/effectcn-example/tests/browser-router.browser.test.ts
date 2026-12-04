@@ -23,6 +23,14 @@ it("navigates public pages and browser history without replacing the document or
       await account.click()
       await page.getByRole("tab", { name: "Dark", exact: true }).click()
       await page.keyboard.press("Escape")
+      await expect
+        .poll(() => account.getAttribute("aria-expanded"))
+        .toBe("false")
+      await expect
+        .poll(() =>
+          account.evaluate((button) => document.activeElement === button)
+        )
+        .toBe(true)
       await page.evaluate(() => {
         Reflect.set(
           document,
@@ -54,9 +62,15 @@ it("navigates public pages and browser history without replacing the document or
       }
 
       await account.press("ArrowDown")
-      await page
-        .getByRole("menuitem", { name: "Sign In", exact: true })
-        .press("Enter")
+      const signIn = page.getByRole("menuitem", {
+        name: "Sign In",
+        exact: true
+      })
+      await signIn.waitFor()
+      await expect
+        .poll(() => signIn.evaluate((link) => document.activeElement === link))
+        .toBe(true)
+      await page.keyboard.press("Enter")
       await expectPage("/auth/sign-in", "Sign In")
       expect(await center.count()).toBe(0)
       await main.getByRole("link", { name: "Sign Up", exact: true }).click()

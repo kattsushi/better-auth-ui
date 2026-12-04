@@ -1,4 +1,4 @@
-import { Command } from "@effect/ui"
+import { Command } from "effect/ui"
 import { Effect, type Layer, Redacted, Schema } from "effect"
 
 export const RequestPasswordResetOtpOutcome = Schema.Literals([

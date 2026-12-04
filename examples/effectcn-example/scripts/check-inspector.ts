@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { setTimeout as delay } from "node:timers/promises"
 import { chromium } from "playwright"
 
 const endpoint = "http://127.0.0.1:4781/mcp"
@@ -19,12 +20,12 @@ function rows(value: unknown) {
   return result.map((entry: unknown) => record(entry))
 }
 let id = 0
-async function rpc(method: string, params: object) {
+async function rpc(method: string, params: object, timeoutMs = 4000) {
   const response = await fetch(endpoint, {
     method: "POST",
     headers,
     body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
-    signal: AbortSignal.timeout(4000)
+    signal: AbortSignal.timeout(timeoutMs)
   })
   assert.ok(response.ok, `${method}: HTTP ${String(response.status)}`)
   const value: unknown = await response.json()
@@ -44,8 +45,12 @@ assert.ok(binding && typeof version === "string")
 headers.set("mcp-session-id", binding)
 headers.set("mcp-protocol-version", version)
 
-async function call(name: string, args: object = {}): Promise<unknown> {
-  const [frame] = await rpc("tools/call", { name, arguments: args })
+async function call(
+  name: string,
+  args: object = {},
+  timeoutMs?: number
+): Promise<unknown> {
+  const [frame] = await rpc("tools/call", { name, arguments: args }, timeoutMs)
   const content = frame["content"]
   assert.ok(Array.isArray(content))
   const text = record(content[0])["text"]
@@ -85,13 +90,22 @@ try {
       row["host"] === "browser" &&
       !existingSessions.has(row["session"])
   )
-  assert.equal(browsers.length, 1)
-  const session = browsers[0]?.["session"]
-  assert.ok(typeof session === "string")
-  const selected = rows(await call("list_instances", { session })).find(
-    (row) => row["name"] === "SignIn" || row["component"] === "SignIn"
-  )
-  assert.ok(selected, "SignIn instance not found")
+  // The inspector frame can register its own browser session. Select the app
+  // by its component, not by the total number of connected browsers.
+  const signIns = []
+  for (const browserSession of browsers) {
+    const session = browserSession["session"]
+    assert.ok(typeof session === "string")
+    for (const instance of rows(await call("list_instances", { session }))) {
+      if (instance["name"] === "SignIn" || instance["component"] === "SignIn") {
+        signIns.push({ session, selected: instance })
+      }
+    }
+  }
+  assert.equal(signIns.length, 1, "Expected exactly one SignIn instance")
+  const match = signIns[0]
+  assert.ok(match)
+  const { session, selected } = match
   const instance = selected["instance"] ?? selected["id"]
   assert.ok(typeof instance === "number")
   const dispatch = await call("dispatch", {
@@ -102,9 +116,24 @@ try {
   assert.ok(typeof dispatch === "string")
   assert.match(dispatch, /^Dispatch is off\./u)
 
-  const state = () =>
-    call("get_state", { session, instance, path: ["model", "status"] })
-  const ready = await state()
+  // MCP reconstructs the latest log batch it has received, not the live DOM.
+  const waitForStatus = async (expected: "idle" | "pending") => {
+    const deadline = performance.now() + 2000
+    for (;;) {
+      const remaining = Math.floor(deadline - performance.now())
+      assert.ok(remaining > 0, `MCP did not observe status ${expected}`)
+      const snapshot = record(
+        await call(
+          "get_state",
+          { session, instance, path: ["model", "status"] },
+          remaining
+        )
+      )
+      if (snapshot["result"] === expected) return snapshot
+      await delay(Math.min(25, remaining))
+    }
+  }
+  const ready = await waitForStatus("idle")
   const gate = Promise.withResolvers<undefined>()
   const requestStarted = Promise.withResolvers<undefined>()
   await page.route("**/api/auth/sign-in/email", async (route) => {
@@ -113,17 +142,25 @@ try {
     await route.continue()
   })
   const submit = page.getByRole("button", { name: "Sign In" })
-  await submit.click()
-  await requestStarted.promise
-  assert.equal(await submit.isDisabled(), true)
-  const pending = await state()
-  const response = page.waitForResponse((value) =>
-    value.url().endsWith("/api/auth/sign-in/email")
-  )
-  gate.resolve(undefined)
+  const { pending, response } = await (async () => {
+    try {
+      await submit.click()
+      await requestStarted.promise
+      assert.equal(await submit.isDisabled(), true)
+      const snapshot = await waitForStatus("pending")
+      return {
+        pending: snapshot,
+        response: page.waitForResponse((value) =>
+          value.url().endsWith("/api/auth/sign-in/email")
+        )
+      }
+    } finally {
+      gate.resolve(undefined)
+    }
+  })()
   assert.equal((await response).status(), 401)
   await page.getByRole("alert").getByText("Invalid email or password").waitFor()
-  const after = await state()
+  const after = await waitForStatus("idle")
   const entries = await call("list_entries", {
     session,
     instance,
@@ -133,18 +170,6 @@ try {
   const wire = JSON.stringify({ ready, pending, after, entries })
   for (const value of [email, password, "set-cookie"])
     assert.equal(wire.includes(value), false)
-  assert.ok(
-    JSON.stringify(ready).includes("idle"),
-    "expected idle before submit"
-  )
-  assert.ok(
-    JSON.stringify(pending).includes("pending"),
-    "expected pending during POST"
-  )
-  assert.ok(
-    JSON.stringify(after).includes("idle"),
-    "expected idle after rejection"
-  )
   for (const token of ["Submitted", "Rejected", "auth/SignInEmail"])
     assert.ok(wire.includes(token), `missing ${token}`)
   console.info(

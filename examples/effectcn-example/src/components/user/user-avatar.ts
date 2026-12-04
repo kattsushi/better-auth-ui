@@ -1,5 +1,5 @@
-import { Html } from "@effect/ui/html"
-import { Avatar } from "@effect/ui-kit"
+import { Html } from "effect/ui/html"
+import { Avatar } from "effect/ui/kit"
 import { Schema } from "effect"
 
 const identityText = Schema.optional(Schema.NullOr(Schema.String))

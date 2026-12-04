@@ -9,7 +9,7 @@ import {
   signUpEmailLayer,
   verifyEmailOtpLayer
 } from "@better-auth-ui/effect-ui"
-import { BrowserHost } from "@effect/ui/html"
+import { BrowserHost } from "effect/ui/html"
 import { createAuthClient } from "better-auth/client"
 import { emailOTPClient, usernameClient } from "better-auth/client/plugins"
 import { Effect, Layer, Option, Schema } from "effect"

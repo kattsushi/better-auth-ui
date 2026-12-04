@@ -2,7 +2,7 @@ import {
   SendVerificationOtp,
   VerifyEmailOtp as VerifyCommand
 } from "@better-auth-ui/effect-ui"
-import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing"
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Effect, Redacted } from "effect"
 import { expect, it } from "vitest"
 import { VerifyEmailOtp } from "./components/auth/verify-email-otp"

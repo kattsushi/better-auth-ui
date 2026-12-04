@@ -1,5 +1,5 @@
-import { HtmlLocator, HtmlPlay, TestImages } from "@effect/ui/html/testing"
-import { Locator, TestHost } from "@effect/ui/testing"
+import { HtmlLocator, HtmlPlay, TestImages } from "effect/ui/html/testing"
+import { Locator, TestHost } from "effect/ui/testing"
 import { Effect, Layer } from "effect"
 import { expect, it } from "vitest"
 import { UserAvatar } from "./components/user/user-avatar"

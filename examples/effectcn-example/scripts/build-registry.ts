@@ -24,11 +24,7 @@ const itemAddress = (name: string) =>
     ? `${hostedBase}${name}.json`
     : join(local, `${name}.json`)
 
-const kit = [
-  "effect@4.1.6",
-  "@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9d672ab",
-  "@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9d672ab"
-]
+const kit = ["effect@4.2.0"]
 
 type Item = {
   readonly name: string

@@ -2,7 +2,7 @@ import {
   SendVerificationOtp,
   VerifyEmailOtp as VerifyCommand
 } from "@better-auth-ui/effect-ui"
-import { BrowserHost } from "@effect/ui/html"
+import { BrowserHost } from "effect/ui/html"
 import type { Meta, StoryObj } from "@storybook/html-vite"
 import { Effect, Fiber, Layer } from "effect"
 import { VerifyEmailOtp } from "./components/auth/verify-email-otp"

@@ -1,4 +1,4 @@
-import { BrowserHost } from "@effect/ui/html"
+import { BrowserHost } from "effect/ui/html"
 import type { Meta, StoryObj } from "@storybook/html-vite"
 import { Effect, Fiber, Layer } from "effect"
 import { UserAvatar as Avatar } from "./components/user/user-avatar"

@@ -1,6 +1,6 @@
 import { SessionState, SessionStatus } from "@better-auth-ui/effect-ui"
-import { Command, UiSchema } from "@effect/ui"
-import { Html } from "@effect/ui/html"
+import { Command, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { Schema } from "effect"
 
 export const AuthRedirectMessage = UiSchema.TaggedEnum({

@@ -1,6 +1,6 @@
-import { UiSchema } from "@effect/ui"
-import { Html, HtmlCommand } from "@effect/ui/html"
-import { makeTabs, Menu } from "@effect/ui-kit"
+import { UiSchema } from "effect/ui"
+import { Html, HtmlCommand } from "effect/ui/html"
+import { makeTabs, Menu } from "effect/ui/kit"
 import { Schema } from "effect"
 import { renderUserAvatar, UserIdentity } from "./user-avatar"
 import { renderUserView, UserView } from "./user-view"
@@ -56,6 +56,7 @@ const Message = UiSchema.TaggedEnum({
   Opened: {},
   Closed: {},
   ChangedTheme: { theme: ThemeValue },
+  HighlightedTheme: { byKeyboard: Schema.Boolean },
   FocusedTheme: { theme: ThemeValue },
   SettledThemeFocus: {}
 })
@@ -174,24 +175,33 @@ function actions(props: UserButtonProps) {
 
 export const UserButton = Html.component({
   name: "UserButton",
-  model: Schema.Boolean,
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    themeHighlightedByKeyboard: Schema.Boolean
+  }),
   message: Message,
   events: UserButtonEvent,
   props: UserButtonPropsSchema
 }).make({
-  init: () => false,
+  init: () => ({ open: false, themeHighlightedByKeyboard: false }),
   update: {
-    Opened: () => true,
-    Closed: () => false,
+    Opened: () => ({ open: true, themeHighlightedByKeyboard: false }),
+    Closed: () => ({ open: false, themeHighlightedByKeyboard: false }),
     ChangedTheme: ($, { theme }) =>
       $.emit(UserButtonEvent.ThemeChanged({ theme })),
+    HighlightedTheme: ($, { byKeyboard }) =>
+      $.evolve({ themeHighlightedByKeyboard: byKeyboard }),
     FocusedTheme: ($, { theme }) =>
-      $.run(
-        HtmlCommand.focus(themeRefs[theme], () => Message.SettledThemeFocus())
-      ),
+      $.model.themeHighlightedByKeyboard
+        ? $.evolve({ themeHighlightedByKeyboard: false }).run(
+            HtmlCommand.focus(themeRefs[theme], () =>
+              Message.SettledThemeFocus()
+            )
+          )
+        : $.model,
     SettledThemeFocus: ($) => $.model
   },
-  view: (h, open) => {
+  view: (h, { open }) => {
     const { align, side, sideOffset, user, size, className, isPending, theme } =
       h.props
     const pending = !!isPending && !user
@@ -213,8 +223,10 @@ export const UserButton = Html.component({
         RequestedClose: () => Message.Closed(),
         Picked: () => undefined,
         Highlighted: ({ value, reason }) =>
-          value === "theme" && reason === "keyboard" && theme
-            ? Message.FocusedTheme({ theme })
+          theme
+            ? Message.HighlightedTheme({
+                byKeyboard: value === "theme" && reason === "keyboard"
+              })
             : undefined,
         RequestedQuery: () => undefined,
         Settled: () => undefined
@@ -270,7 +282,15 @@ export const UserButton = Html.component({
                       menu.separator(h.div).class("-mx-1 my-1 h-px bg-border"),
                     value === "theme" && theme
                       ? menu
-                          .item({ element: h.div, value, closeOnClick: false })
+                          .item({
+                            // Menu applies focus after emitting Highlighted.
+                            element: h.div.on(
+                              "focus",
+                              Message.FocusedTheme({ theme })
+                            ),
+                            value,
+                            closeOnClick: false
+                          })
                           .class(menuItemClass)
                           .children(
                             icon(h, "palette", "text-muted-foreground"),

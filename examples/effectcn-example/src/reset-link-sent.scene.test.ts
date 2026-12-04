@@ -1,4 +1,4 @@
-import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing"
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Effect } from "effect"
 import { expect, it } from "vitest"
 import {

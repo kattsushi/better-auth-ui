@@ -1,6 +1,6 @@
 import { signInEmailLayer, signUpEmailLayer } from "@better-auth-ui/effect-ui"
-import { Head, Route, Router, UiSchema } from "@effect/ui"
-import { BrowserHost, BrowserRouter, Html } from "@effect/ui/html"
+import { Head, Route, Router, UiSchema } from "effect/ui"
+import { BrowserHost, BrowserRouter, Html } from "effect/ui/html"
 import { createAuthClient } from "better-auth/client"
 import { usernameClient } from "better-auth/client/plugins"
 import { Effect, Layer, Option, Schema } from "effect"

@@ -1,5 +1,5 @@
 import { SendVerificationEmail } from "@better-auth-ui/effect-ui"
-import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing"
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Effect } from "effect"
 import { expect, it } from "vitest"
 import { VerifyEmailLink } from "./components/auth/verify-email-link"

@@ -1,6 +1,6 @@
 import { ResetPassword as SdkResetPassword } from "@better-auth-ui/effect-ui"
-import { HtmlLocator, HtmlPlay, HtmlScene } from "@effect/ui/html/testing"
-import { Locator, Story, TestHost } from "@effect/ui/testing"
+import { HtmlLocator, HtmlPlay, HtmlScene } from "effect/ui/html/testing"
+import { Locator, Story, TestHost } from "effect/ui/testing"
 import { Effect, Layer, Redacted } from "effect"
 import { expect, it } from "vitest"
 import {

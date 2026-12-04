@@ -1,4 +1,4 @@
-import { Command } from "@effect/ui"
+import { Command } from "effect/ui"
 import { Effect, type Layer, Schema } from "effect"
 
 export const SendVerificationEmailOutcome = Schema.Literals([

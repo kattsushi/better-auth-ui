@@ -1,5 +1,5 @@
 import { SignInEmail } from "@better-auth-ui/effect-ui"
-import { BrowserHost } from "@effect/ui/html"
+import { BrowserHost } from "effect/ui/html"
 import type { Meta, StoryObj } from "@storybook/html-vite"
 import { Effect, Fiber, Layer } from "effect"
 import { Auth as AuthComponent } from "./components/auth/auth"

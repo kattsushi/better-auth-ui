@@ -87,6 +87,8 @@ with the configured EffectCN namespace:
 bun --no-env-file x shadcn@4.23.1 add @effectcn/button @effectcn/field @effectcn/input @effectcn/checkbox @effectcn/separator @effectcn/toast --yes --overwrite
 ```
 
+After reinstalling from upstream, [update any standalone UI imports in the installed primitives](../../apps/docs/content/docs/effectcn/index.mdx#update-imports-in-the-installed-primitives). This example and the SDK share `effect@4.2.0`; do not install separate UI or Kit packages.
+
 The CLI installs the primitives in `src/ui/`, including Input's generic
 InputGroup, and supplies `src/lib/cn.ts` and a separate EffectCN stylesheet.
 The active `src/styles.css` still applies the Nova tokens and palette;
@@ -148,7 +150,7 @@ With access to the Effect UI SDK, run this from the consumer:
 bun --no-env-file x shadcn@4.23.1 add /absolute/path/to/registry/auth-view.json --yes
 ```
 
-Plain `--local` and the existing Auth install keep using the legacy registry.
+[Update standalone UI imports in the installed primitives](../../apps/docs/content/docs/effectcn/index.mdx#update-imports-in-the-installed-primitives) before mounting Auth. Plain `--local` and the existing Auth install use the standard registry, which already uses the Effect 4.2.0 imports.
 
 ### Standalone toast notifications
 

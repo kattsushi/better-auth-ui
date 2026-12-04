@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@better-auth-ui/core": "workspace:*",
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9d672ab",
-    "effect": "4.1.6"
+    "effect": "4.2.0"
   }
 }

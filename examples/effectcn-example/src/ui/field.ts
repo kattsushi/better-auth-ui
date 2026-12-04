@@ -1,6 +1,6 @@
-import type { Component } from "@effect/ui"
-import type { Html } from "@effect/ui/html"
-import type { Field } from "@effect/ui-kit"
+import type { Component } from "effect/ui"
+import type { Html } from "effect/ui/html"
+import type { Field } from "effect/ui/kit"
 import { cn } from "#lib/cn"
 
 /** What the kit's `Field` hands its `view` closure. */

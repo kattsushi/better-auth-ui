@@ -1,6 +1,6 @@
 import { SignInEmail } from "@better-auth-ui/effect-ui"
-import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing"
-import { Locator, TestHost } from "@effect/ui/testing"
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
+import { Locator, TestHost } from "effect/ui/testing"
 import { Effect, Layer, Redacted } from "effect"
 import { expect, it } from "vitest"
 import { SignIn } from "./components/auth/sign-in"

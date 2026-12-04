@@ -71,6 +71,26 @@ it("keeps the guest at home and exposes the same account actions in the header a
     await page.keyboard.press("Escape")
     await center.click()
     await dark.waitFor()
+    const themeRow = page.getByRole("menuitem").filter({ hasText: "Theme" })
+    const themeCaption = themeRow.getByText("Theme", { exact: true })
+    const expectThemeRowFocused = async () => {
+      expect(
+        await themeRow.evaluate(
+          (row) =>
+            new Promise<boolean>((resolve) => {
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  resolve(document.activeElement === row)
+                })
+              })
+            })
+        )
+      ).toBe(true)
+    }
+    await themeCaption.hover()
+    await expectThemeRowFocused()
+    await themeCaption.click()
+    await expectThemeRowFocused()
     expect(await dark.getAttribute("aria-selected")).toBe("true")
     await page.reload()
     expect(await page.locator("html").getAttribute("data-mode")).toBe("dark")
