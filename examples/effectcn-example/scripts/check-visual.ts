@@ -64,9 +64,10 @@ try {
             `http://127.0.0.1:${String(port)}/auth/sign-in`
           )
           assert.equal(response?.status(), 200)
-          const email = page.getByLabel(
-            app === "react" ? "Username" : "Email",
-            { exact: true }
+          const email = page.getByLabel("Username", { exact: true })
+          assert.equal(
+            await email.getAttribute("placeholder"),
+            "Username or email"
           )
           const password = page.getByLabel("Password", { exact: true })
           const submit = page.getByRole("button", {
@@ -141,7 +142,12 @@ try {
           await snap("pending")
           release.resolve(undefined)
           await page
-            .getByText("Invalid email or password", { exact: true })
+            .getByText(
+              app === "react"
+                ? "Invalid email or password"
+                : "Invalid username, email, or password",
+              { exact: true }
+            )
             .waitFor()
           await snap("error")
         } finally {

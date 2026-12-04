@@ -164,7 +164,7 @@ it("requests a link explicitly and confirms it by normal same-session Chromium n
       })
       await safely("sign in", async () => {
         await page.goto(`${origin}${signInPath}`)
-        await page.getByLabel("Email", { exact: true }).fill(fixture.email)
+        await page.getByLabel("Username", { exact: true }).fill(fixture.email)
         await page
           .getByLabel("Password", { exact: true })
           .fill(fixture.password)

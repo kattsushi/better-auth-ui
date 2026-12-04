@@ -4,6 +4,10 @@ Run `bun nx run effectcn-example:dev` and open the [example home](http://127.0.0
 
 The default Node 26 runtime starts a fresh in-memory SQLite database and seeds the synthetic account from `server/example.ts`. Restarting drops it. No Neon or provider is contacted.
 
+## Fixture sign-in
+
+The disposable fixture shows **Username** with the placeholder **Username or email**. Enter `fixture.account` or the fixture email to sign in to the same seeded account. The form trims the identifier and uses email sign-in for values containing `@`; malformed emails do not fall back to username sign-in. Registry-installed `SignIn` and `Auth` keep their email-only defaults.
+
 ## Fixture registration
 
 Open [Sign Up](http://127.0.0.1:3100/auth/sign-up) in the disposable fixture.

@@ -24,7 +24,7 @@ it("keeps the fixture session on navigation and signs out only after explicit ac
 
       expect(await readSession()).toBeNull()
       await page.goto(signIn)
-      await page.getByLabel("Email", { exact: true }).fill(fixture.email)
+      await page.getByLabel("Username", { exact: true }).fill(fixture.email)
       await page.getByLabel("Password", { exact: true }).fill(fixture.password)
       await page.getByRole("button", { name: "Sign In", exact: true }).click()
       await page.waitForURL(account)

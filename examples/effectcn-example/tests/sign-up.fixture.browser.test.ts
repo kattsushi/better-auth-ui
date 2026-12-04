@@ -95,11 +95,17 @@ it.each([
     })
 )
 
-it("admits only signup POST and retains Better Auth's origin guard", () =>
+it("admits only POST for signup and username sign-in and retains Better Auth's origin guard", () =>
   withFixture(async (newContext) => {
     const caller = await newContext()
     expect((await caller.get(signupPath)).status()).toBe(404)
-    expect((await caller.post("/api/auth/sign-in/username")).status()).toBe(404)
+    const usernameSignIn = "/api/auth/sign-in/username"
+    expect((await caller.get(usernameSignIn)).status()).toBe(404)
+    const foreign = await caller.post(usernameSignIn, {
+      headers: { Origin: "https://foreign.example.test" },
+      data: { username: registration.username, password: registration.password }
+    })
+    expect(foreign.status()).toBe(403)
     const rejected = await caller.post(signupPath, {
       headers: { Origin: "https://foreign.example.test" },
       data: registration

@@ -5,7 +5,13 @@ import {
   getAuthErrorCode,
   type SignInEmailParams
 } from "@better-auth-ui/core/credentials"
+import type {
+  SignInUsernameParams,
+  UsernameAuthClient
+} from "@better-auth-ui/core/plugins/username"
 import { AuthSettings, type AuthLayerOptions } from "./auth-layer"
+
+export { usernameLocalization } from "@better-auth-ui/core/plugins/username"
 
 export {
   localization,
@@ -147,6 +153,63 @@ export function signInEmailLayer(
           return "rateLimited"
         }
         return "unavailable"
+      }
+    }).pipe(
+      Effect.catch((reason) =>
+        Effect.succeed({ _tag: "Rejected" as const, reason })
+      )
+    )
+  )
+}
+
+/** Optional Username plugin command, separate from the email-only Layer. */
+export class SignInUsername extends Command.Service<SignInUsername>()(
+  "auth/SignInUsername",
+  {
+    args: {
+      username: Schema.Redacted(Schema.String),
+      password: Schema.Redacted(Schema.String),
+      rememberMe: Schema.Boolean
+    },
+    success: SignInOutcome
+  }
+) {}
+
+/** Adapt a Better Auth client configured with `usernameClient()`. */
+export function signInUsernameLayer(
+  client: Pick<UsernameAuthClient, "signIn" | "getSession">
+): Layer.Layer<SignInUsername> {
+  return SignInUsername.toLayer(({ username, password, rememberMe }) =>
+    Effect.tryPromise({
+      try: async (signal): Promise<typeof SignInOutcome.Type> => {
+        const params = {
+          username: Redacted.value(username),
+          password: Redacted.value(password),
+          rememberMe,
+          fetchOptions: { signal, throw: true }
+        } satisfies SignInUsernameParams<UsernameAuthClient>
+        const signedIn = await client.signIn.username(params)
+        const signedInUserId = signedIn.user.id
+        const { data } = await client.getSession({
+          query: { disableCookieCache: true },
+          fetchOptions: { signal }
+        })
+        return typeof signedInUserId === "string" &&
+          signedInUserId.length > 0 &&
+          data?.session.userId === signedInUserId &&
+          data.user.id === signedInUserId
+          ? { _tag: "Accepted" }
+          : { _tag: "Rejected", reason: "unavailable" }
+      },
+      catch: (cause): typeof SignInFailure.Type => {
+        const code = getAuthErrorCode(cause)
+        if (cause && typeof cause === "object" && "status" in cause) {
+          if (cause.status === 429) return "rateLimited"
+          if (cause.status === 422) return "credentials"
+        }
+        return code === "INVALID_USERNAME_OR_PASSWORD"
+          ? "credentials"
+          : "unavailable"
       }
     }).pipe(
       Effect.catch((reason) =>

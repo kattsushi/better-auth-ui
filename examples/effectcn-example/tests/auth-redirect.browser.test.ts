@@ -40,8 +40,11 @@ async function fixturePage(scenario: Scenario) {
   }
 }
 
-async function submitSignIn(page: Page) {
-  await page.getByLabel("Email", { exact: true }).fill(fixture.email)
+async function submitSignIn(
+  page: Page,
+  label: "Username" | "Email" = "Username"
+) {
+  await page.getByLabel(label, { exact: true }).fill(fixture.email)
   await page.getByLabel("Password", { exact: true }).fill(fixture.password)
   await page.getByRole("button", { name: "Sign In", exact: true }).click()
 }
@@ -107,7 +110,11 @@ it("ignores a valid return when the fixture marker is absent", async () => {
     expect((await page.goto(signInUrl))?.status()).toBe(200)
     expect(removed).toBe(true)
     expect(await page.locator(fixtureMeta).count()).toBe(0)
-    await submitSignIn(page)
+    const email = page.getByLabel("Email", { exact: true })
+    expect(await email.getAttribute("placeholder")).toBe("m@example.com")
+    expect(await email.getAttribute("type")).toBe("email")
+    expect(await email.getAttribute("autocomplete")).toBe("email")
+    await submitSignIn(page, "Email")
     await page.getByRole("heading", { name: "Account", exact: true }).waitFor()
     expect(page.url()).toBe(origin + account)
     expect(documents).toEqual([signIn, account])

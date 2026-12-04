@@ -2,10 +2,13 @@ import {
   localization,
   SignInEmail,
   SignInFailure,
+  type SignInOutcome,
+  SignInUsername,
+  usernameLocalization,
   validateEmailAddress,
   validateStringLength
 } from "@better-auth-ui/effect-ui"
-import { Command, UiSchema } from "effect/ui"
+import { Command, type Component, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
 import { Checkbox, Field } from "effect/ui/kit"
 import { Match, Redacted, Schema } from "effect"
@@ -70,91 +73,139 @@ const checkPassword = (value: string) =>
     maxLengthMessage: copy.tooLong.replace("{{max}}", String(maxLength))
   })?.message
 
-export const SignIn = Html.component({
+type Submit = typeof SignInMessage.Submitted extends (
+  args: infer Args
+) => unknown
+  ? Args
+  : never
+
+type SignInCompletion = ReturnType<
+  typeof SignInMessage.Accepted | typeof SignInMessage.Rejected
+>
+
+function signInCompletion(
+  outcome: typeof SignInOutcome.Type
+): SignInCompletion {
+  return Match.valueTags(outcome, {
+    Accepted: () => SignInMessage.Accepted(),
+    Rejected: ({ reason }) => SignInMessage.Rejected({ reason })
+  })
+}
+
+type UsernameCopy = Pick<
+  typeof usernameLocalization,
+  "username" | "usernameOrEmailPlaceholder"
+>
+
+function checkIdentifier(value: string, usernameEnabled: boolean) {
+  if (!usernameEnabled) return checkEmail(value)
+  const identifier = value.trim()
+  return identifier.includes("@")
+    ? checkEmail(identifier)
+    : identifier
+      ? undefined
+      : copy.fieldRequired
+}
+
+const SignInModel = Schema.Struct({
+  status: Schema.Literals(["idle", "pending", "accepted"]),
+  visible: Schema.Boolean,
+  remembered: Schema.Boolean,
+  emailError: Schema.optional(Schema.String),
+  passwordError: Schema.optional(Schema.String),
+  error: Schema.optional(SignInFailure)
+})
+
+const SignInDefinition = Html.component({
   name: "SignIn",
   props: SignInProps,
-  model: Schema.Struct({
-    status: Schema.Literals(["idle", "pending", "accepted"]),
-    visible: Schema.Boolean,
-    remembered: Schema.Boolean,
-    emailError: Schema.optional(Schema.String),
-    passwordError: Schema.optional(Schema.String),
-    error: Schema.optional(SignInFailure)
-  }),
+  model: SignInModel,
   message: SignInMessage,
   events: SignInEvent,
   restore: false
-}).make({
-  init: () => ({
-    status: "idle",
-    visible: false,
-    remembered: false
-  }),
-  update: {
-    Submitted: ($, { email, password, rememberMe }) => {
-      if ($.model.status !== "idle") return $.model
-      const address = Redacted.value(email).trim()
-      const emailError = checkEmail(address)
-      const passwordError = checkPassword(Redacted.value(password))
-      if (emailError || passwordError) {
-        return {
-          ...$.model,
-          emailError,
-          passwordError,
-          error: undefined
+})
+
+function createSignIn<R>(
+  submit: (
+    args: Submit
+  ) => Command.Issued<SignInCompletion, R, never, "Effect">,
+  usernameCopy?: UsernameCopy
+) {
+  return SignInDefinition.make({
+    init: () => ({
+      status: "idle",
+      visible: false,
+      remembered: false
+    }),
+    update: {
+      Submitted: ($, { email, password, rememberMe }) => {
+        if ($.model.status !== "idle") return $.model
+        const address = Redacted.value(email).trim()
+        const emailError = checkIdentifier(address, usernameCopy !== undefined)
+        const passwordError = checkPassword(Redacted.value(password))
+        if (emailError || passwordError) {
+          return {
+            ...$.model,
+            emailError,
+            passwordError,
+            error: undefined
+          }
         }
-      }
-      return $.evolve({
-        status: "pending",
-        emailError: undefined,
-        passwordError: undefined,
-        error: undefined
-      }).run(
-        SignInEmail.make({
-          email: Redacted.make(address),
-          password,
-          rememberMe
-        }).pipe(
-          Command.map((outcome) =>
-            Match.valueTags(outcome, {
-              Accepted: () => SignInMessage.Accepted(),
-              Rejected: ({ reason }) => SignInMessage.Rejected({ reason })
-            })
-          )
-        )
-      )
-    },
-    EditedEmail: ($, { issue }) =>
-      $.model.status === "idle"
-        ? { ...$.model, emailError: issue, error: undefined }
-        : $.model,
-    EditedPassword: ($, { issue }) =>
-      $.model.status === "idle"
-        ? { ...$.model, passwordError: issue, error: undefined }
-        : $.model,
-    ToggledPassword: ($) => $.evolve({ visible: !$.model.visible }),
-    ToggledRememberMe: ($, { checked }) => $.evolve({ remembered: checked }),
-    RequestedPasswordFocus: ($) =>
-      $.model.status === "idle"
-        ? $.run(
-            HtmlCommand.focus(passwordInput, () =>
-              SignInMessage.SettledPasswordFocus()
+        return $.evolve({
+          status: "pending",
+          emailError: undefined,
+          passwordError: undefined,
+          error: undefined
+        }).run(submit({ email: Redacted.make(address), password, rememberMe }))
+      },
+      EditedEmail: ($, { issue }) =>
+        $.model.status === "idle"
+          ? { ...$.model, emailError: issue, error: undefined }
+          : $.model,
+      EditedPassword: ($, { issue }) =>
+        $.model.status === "idle"
+          ? { ...$.model, passwordError: issue, error: undefined }
+          : $.model,
+      ToggledPassword: ($) => $.evolve({ visible: !$.model.visible }),
+      ToggledRememberMe: ($, { checked }) => $.evolve({ remembered: checked }),
+      RequestedPasswordFocus: ($) =>
+        $.model.status === "idle"
+          ? $.run(
+              HtmlCommand.focus(passwordInput, () =>
+                SignInMessage.SettledPasswordFocus()
+              )
             )
-          )
-        : $.model,
-    SettledPasswordFocus: ($) => $.model,
-    Rejected: ($, { reason }) =>
-      $.model.status === "pending"
-        ? $.evolve({ status: "idle", error: reason })
-        : $.model,
-    Accepted: ($) =>
-      $.model.status === "pending"
-        ? $.evolve({ status: "accepted", visible: false }).emit(
-            SignInEvent.SignedIn()
-          )
-        : $.model
-  },
-  view: (h, model) => {
+          : $.model,
+      SettledPasswordFocus: ($) => $.model,
+      Rejected: ($, { reason }) =>
+        $.model.status === "pending"
+          ? $.evolve({ status: "idle", error: reason })
+          : $.model,
+      Accepted: ($) =>
+        $.model.status === "pending"
+          ? $.evolve({ status: "accepted", visible: false }).emit(
+              SignInEvent.SignedIn()
+            )
+          : $.model
+    },
+    view: (h, model) => presentation.view(h, model, usernameCopy)
+  })
+}
+
+const presentation = {
+  view: (
+    h: Component.ViewHelper<
+      typeof SignInProps.Type,
+      typeof SignInMessage.Type,
+      Html.Elements,
+      object,
+      never,
+      object
+    >,
+    model: typeof SignInModel.Type,
+    usernameCopy?: UsernameCopy
+  ) => {
+    const identifierName = usernameCopy ? "identifier" : "email"
     const { exampleLayout, previewLayout, rememberMe } = h.props
     const recoveryHref =
       model.status === "idle" ? h.props.recoveryHref : undefined
@@ -316,7 +367,7 @@ export const SignIn = Html.component({
               "submit",
               ({ fields }) =>
                 SignInMessage.Submitted({
-                  email: Redacted.make(fields["email"] ?? ""),
+                  email: Redacted.make(fields[identifierName] ?? ""),
                   password: Redacted.make(fields["password"] ?? ""),
                   rememberMe: fields["rememberMe"] === "on"
                 }),
@@ -345,21 +396,26 @@ export const SignIn = Html.component({
                           FieldLabel(h, field)
                             .attr("data-slot", "field-label")
                             .attr("class", nova.label)
-                            .children(copy.email),
+                            .children(usernameCopy?.username ?? copy.email),
                           field
                             .control(h.input)
                             .attrs({
                               "data-slot": "input",
-                              name: "email",
-                              type: "email",
-                              autocomplete: "email",
-                              placeholder: copy.emailPlaceholder,
+                              name: identifierName,
+                              type: usernameCopy ? "text" : "email",
+                              autocomplete: usernameCopy ? "username" : "email",
+                              placeholder:
+                                usernameCopy?.usernameOrEmailPlaceholder ??
+                                copy.emailPlaceholder,
                               required: ""
                             })
                             .class(nova.email)
                             .on("input", ({ value }) =>
                               SignInMessage.EditedEmail({
-                                issue: checkEmail(value)
+                                issue: checkIdentifier(
+                                  value,
+                                  usernameCopy !== undefined
+                                )
                               })
                             ),
                           emailError &&
@@ -516,7 +572,11 @@ export const SignIn = Html.component({
                       h.div
                         .attr("role", "alert")
                         .class(errorClass)
-                        .children(errors[model.error]),
+                        .children(
+                          usernameCopy && model.error === "credentials"
+                            ? "Invalid username, email, or password"
+                            : errors[model.error]
+                        ),
                     Button(h, { props: { type: "submit", disabled } })
                       .attrs({
                         "data-slot": "button",
@@ -617,9 +677,8 @@ export const SignIn = Html.component({
       )
     )
   }
-})
+}
 
-// Radix Nova classes from the rendered shadcn SignIn reference.
 const nova = {
   group:
     "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
@@ -654,3 +713,22 @@ const nova = {
 const errorClass = "text-sm font-normal text-destructive"
 const checkboxClass =
   "peer relative flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input transition-colors outline-none group-has-disabled/field:opacity-50 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary"
+
+export const SignIn = createSignIn((args) =>
+  SignInEmail.make(args).pipe(
+    Command.map((outcome) => signInCompletion(outcome))
+  )
+)
+
+/** Opt in to the Better Auth Username plugin without changing installed defaults. */
+export const SignInWithUsername = createSignIn<SignInEmail | SignInUsername>(
+  ({ email, password, rememberMe }) =>
+    Redacted.value(email).includes("@")
+      ? SignInEmail.make({ email, password, rememberMe }).pipe(
+          Command.map((outcome) => signInCompletion(outcome))
+        )
+      : SignInUsername.make({ username: email, password, rememberMe }).pipe(
+          Command.map((outcome) => signInCompletion(outcome))
+        ),
+  usernameLocalization
+)

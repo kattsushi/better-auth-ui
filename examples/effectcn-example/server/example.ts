@@ -422,6 +422,16 @@ export async function startExample(options: {
         return response
       }
       if (
+        fixtureMode &&
+        request.method === "POST" &&
+        path === "/api/auth/sign-in/username"
+      ) {
+        // This plugin route does not reject every foreign first-login POST.
+        if (request.headers.get("Origin") !== (options.publicOrigin ?? origin))
+          return new Response(null, { status: 403 })
+        return auth.handler(request)
+      }
+      if (
         (request.method === "POST" &&
           (path === "/api/auth/sign-in/email" ||
             (fixtureMode && path === signOutAuthPath))) ||

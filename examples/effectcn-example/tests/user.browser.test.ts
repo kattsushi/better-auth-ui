@@ -18,7 +18,7 @@ it("shows the signed-in user on Account and opens the existing actions without c
       expect(protectedResponse.status()).toBe(303)
       expect(await protectedResponse.text()).toBe("")
       await page.goto(`${example.origin}/auth/sign-in`)
-      await page.getByLabel("Email", { exact: true }).fill(fixture.email)
+      await page.getByLabel("Username", { exact: true }).fill(fixture.email)
       await page.getByLabel("Password", { exact: true }).fill(fixture.password)
       await page.getByRole("button", { name: "Sign In", exact: true }).click()
       await page.waitForURL(account)

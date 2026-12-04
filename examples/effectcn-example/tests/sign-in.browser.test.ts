@@ -37,7 +37,7 @@ it.each(["routed", "direct"] as const)(
         await page.goto(signIn)
         const marker = page.locator(`meta[name="${publicNavigationMeta.name}"]`)
         expect(await marker.count()).toBe(kind === "routed" ? 1 : 0)
-        const email = page.getByLabel("Email", { exact: true })
+        const email = page.getByLabel("Username", { exact: true })
         const password = page.getByLabel("Password", { exact: true })
         const submit = page.getByRole("button", {
           name: "Sign In",
@@ -54,7 +54,7 @@ it.each(["routed", "direct"] as const)(
           await email.evaluate((field) => field === document.activeElement)
         ).toBe(true)
         expect(await page.getByRole("alert").count()).toBe(0)
-        await email.fill("invalid-email")
+        await email.fill("invalid@")
         const invalidEmail = page.getByText(
           "Please enter a valid email address",
           { exact: true }
@@ -79,6 +79,21 @@ it.each(["routed", "direct"] as const)(
         expect(await password.getAttribute("type")).toBe("text")
         await page.getByRole("button", { name: "Hide password" }).click()
         expect(await password.getAttribute("type")).toBe("password")
+        const posts: string[] = []
+        page.on("request", (request) => {
+          const path = new URL(request.url()).pathname
+          if (
+            request.method() === "POST" &&
+            path.startsWith("/api/auth/sign-in/")
+          )
+            posts.push(path)
+        })
+        await email.fill("invalid@")
+        await submit.click()
+        expect(await invalidEmail.isVisible()).toBe(true)
+        expect(await submit.isEnabled()).toBe(true)
+        expect(posts).toEqual([])
+        await email.fill(fixture.email)
         const rejected = page.waitForResponse((response) =>
           response.url().endsWith("/api/auth/sign-in/email")
         )
@@ -86,7 +101,7 @@ it.each(["routed", "direct"] as const)(
         expect((await rejected).status()).toBe(401)
         await page
           .getByRole("alert")
-          .getByText("Invalid email or password", { exact: true })
+          .getByText("Invalid username, email, or password", { exact: true })
           .waitFor()
         expect(page.url()).toBe(signIn)
         expect(
@@ -105,6 +120,10 @@ it.each(["routed", "direct"] as const)(
         expect(page.url()).toBe(account)
         expect(errors).toEqual([])
         expect(inspectorActivity).toEqual([])
+        expect(posts).toEqual([
+          "/api/auth/sign-in/email",
+          "/api/auth/sign-in/email"
+        ])
         const freshPage = await browser.newPage()
         await freshPage.goto(account)
         expect(freshPage.url()).toBe(guestSignIn)
@@ -130,7 +149,7 @@ it("shows the real example composition without activating unsupported actions", 
       // Decorated URLs keep the server document and its legacy placeholders.
       const signIn = new URL("/auth/sign-in?view=document", example.origin).href
       await page.goto(signIn)
-      const email = page.getByLabel("Email", { exact: true })
+      const email = page.getByLabel("Username", { exact: true })
       await email.fill(fixture.email)
       await page.getByLabel("Password", { exact: true }).fill(fixture.password)
       const card = page.locator('[data-slot="card"]')
@@ -150,7 +169,7 @@ it("shows the real example composition without activating unsupported actions", 
       expect
         .soft(await card.getByRole("checkbox", { name: "Remember me" }).count())
         .toBe(0)
-      expect(await email.getAttribute("type")).toBe("email")
+      expect(await email.getAttribute("type")).toBe("text")
       expect(await email.getAttribute("required")).not.toBeNull()
 
       const header = page.getByRole("banner")

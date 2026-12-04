@@ -5,6 +5,8 @@ import {
   sendVerificationEmailLayer,
   sendVerificationOtpLayer,
   sessionStatusLayer,
+  signInEmailLayer,
+  signInUsernameLayer,
   signOutLayer,
   signUpEmailDetailedLayer,
   signUpEmailLayer,
@@ -23,6 +25,7 @@ import {
 import { Auth, authViewLayer } from "./components/auth/auth"
 import { AuthRedirect } from "./components/auth/auth-redirect"
 import { PasswordRecoveryOtp } from "./components/auth/password-recovery-otp"
+import { SignInWithUsername } from "./components/auth/sign-in"
 import { SignOut } from "./components/auth/sign-out"
 import { signUpFromSettings } from "./components/auth/sign-up"
 import { VerifyEmailLink } from "./components/auth/verify-email-link"
@@ -225,22 +228,39 @@ function start() {
   const layers = Layer.mergeAll(authViewLayer).pipe(
     Layer.provideMerge(authSettings)
   )
-  const app = BrowserHost.mount(
-    Auth,
-    {
-      exampleLayout: true,
-      recoveryHref:
-        recoveryEnabled && isCleanPage(url, signInPath)
-          ? passwordRecoveryOtpPath
-          : undefined
-    },
-    root,
-    {
-      onEmit: () => {
-        window.location.assign(redirectAfterSignIn(url, fixtureEnabled))
-      }
+  const props = {
+    exampleLayout: true,
+    recoveryHref:
+      recoveryEnabled && isCleanPage(url, signInPath)
+        ? passwordRecoveryOtpPath
+        : undefined
+  }
+  const options = {
+    onEmit: () => {
+      window.location.assign(redirectAfterSignIn(url, fixtureEnabled))
     }
-  ).pipe(Layer.provide(layers))
+  }
+  if (fixtureEnabled && url.pathname === signInPath) {
+    const usernameAuthClient = createAuthClient({ plugins: [usernameClient()] })
+    const app = BrowserHost.mount(
+      SignInWithUsername,
+      props,
+      root,
+      options
+    ).pipe(
+      Layer.provide(
+        Layer.merge(
+          signInEmailLayer(usernameAuthClient),
+          signInUsernameLayer(usernameAuthClient)
+        )
+      )
+    )
+    Effect.runFork(Layer.launch(app))
+    return
+  }
+  const app = BrowserHost.mount(Auth, props, root, options).pipe(
+    Layer.provide(layers)
+  )
   Effect.runFork(Layer.launch(app))
 }
 

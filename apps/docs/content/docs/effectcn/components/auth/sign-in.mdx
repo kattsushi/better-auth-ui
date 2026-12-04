@@ -21,6 +21,8 @@ view: (h) => SignIn(h, { onEmit: { SignedIn: () => undefined } })
 
 Provide the [SignInEmail Layer](/docs/effect-ui/commands/auth/sign-in-email) when launching the app. The provider, recovery, and registration controls in the preview are inactive.
 
+Installed `SignIn` and `Auth` still use the email-only view above. The live EffectCN example uses `SignInWithUsername` only in its disposable fixture: enter either a username or an email in the **Username** field. This variant requires both `signInEmailLayer` and `signInUsernameLayer`, plus Better Auth's Username plugin on the client and server.
+
 ## Installation
 
 Use the existing hosted registry:
