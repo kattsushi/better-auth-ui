@@ -27,6 +27,10 @@ export type AuthLayerOptions = Pick<
   AuthConfigOptions,
   "authClient" | "locale" | "localization"
 > & {
+  /** Advisory UI only; does not configure Better Auth's password policy. */
+  readonly emailAndPassword?: Readonly<
+    Pick<AuthConfig["emailAndPassword"], "strengthMeter">
+  >
   readonly plugins?: readonly PluginInput[]
   readonly additionalFields?: readonly AdditionalField[]
 }
@@ -34,6 +38,7 @@ export type AuthLayerOptions = Pick<
 type AuthSettingsValue = Readonly<
   Pick<AuthConfig, "authClient" | "locale" | "localization">
 > & {
+  readonly emailAndPassword: { readonly strengthMeter: boolean }
   readonly plugins: readonly AuthPluginBase[]
   readonly additionalFields: readonly AdditionalField[]
 }
@@ -48,19 +53,33 @@ export class AuthSettings extends Context.Service<
     return Layer.sync(AuthSettings, () => {
       const {
         additionalFields: appFields,
+        emailAndPassword: emailOptions,
         plugins: appPlugins,
         ...config
       } = options
-      const { authClient, locale, localization, plugins, additionalFields } =
-        resolveAuthConfig({
-          ...config,
-          plugins: appPlugins?.map((plugin) => normalizePlugin(plugin)) ?? [],
-          ...(appFields && { additionalFields: [...appFields] })
-        })
+      const strengthMeter = emailOptions?.strengthMeter
+      const {
+        authClient,
+        locale,
+        localization,
+        emailAndPassword,
+        plugins,
+        additionalFields
+      } = resolveAuthConfig({
+        ...config,
+        ...(strengthMeter !== undefined && {
+          emailAndPassword: { strengthMeter }
+        }),
+        plugins: appPlugins?.map((plugin) => normalizePlugin(plugin)) ?? [],
+        ...(appFields && { additionalFields: [...appFields] })
+      })
       return {
         authClient,
         locale,
         localization,
+        emailAndPassword: {
+          strengthMeter: emailAndPassword.strengthMeter !== false
+        },
         plugins,
         additionalFields: additionalFields ?? []
       }

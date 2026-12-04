@@ -11,6 +11,7 @@ import type {
 } from "@better-auth-ui/core/plugins/username"
 import { AuthSettings, type AuthLayerOptions } from "./auth-layer"
 
+export { evaluatePasswordStrength } from "@better-auth-ui/core"
 export { usernameLocalization } from "@better-auth-ui/core/plugins/username"
 
 export {

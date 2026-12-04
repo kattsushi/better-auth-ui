@@ -16,6 +16,7 @@ Import `AuthSettings` and the `AuthLayerOptions` type from `@better-auth-ui/effe
 | `authClient` | Required | The app's existing vanilla Better Auth client. |
 | `locale` | `en-US` | An imported locale bundle for this root. |
 | `localization` | No overrides | Partial message overrides applied after the selected locale. |
+| `emailAndPassword.strengthMeter` | `true` | Show the advisory strength hint in settings-bound Sign Up. Does not change password policy. |
 | `plugins` | `[]` | Better Auth UI plugin descriptors. They contribute metadata, messages, and fields, not server routes. |
 | `additionalFields` | `[]` | App field descriptors. They override plugin descriptors with the same name. The layer does not grant permission to submit a field. |
 
@@ -28,6 +29,7 @@ Inside an Effect with the layer provided, `yield* AuthSettings` reads these valu
 | `authClient` | The same client instance the app passed in. |
 | `locale` | The resolved locale bundle, including language tag and direction. |
 | `localization` | The resolved UI messages after app overrides. |
+| `emailAndPassword.strengthMeter` | The resolved Boolean for settings-bound Sign Up. |
 | `plugins` | The localized plugin descriptors. |
 | `additionalFields` | The resolved app and plugin field descriptors in display order. |
 

@@ -174,7 +174,13 @@ await test("Auth and standalone items build from src alone with exact dependenci
     )
     assert.deepEqual(
       signUp.files.map(({ path, target }) => [path, target]),
-      [["auth/sign-up.ts", "~/src/components/auth/sign-up.ts"]]
+      [
+        ["auth/sign-up.ts", "~/src/components/auth/sign-up.ts"],
+        [
+          "auth/password-strength-meter.ts",
+          "~/src/components/auth/password-strength-meter.ts"
+        ]
+      ]
     )
     const verifyEmailOtp = await read("verify-email-otp")
     assert.deepEqual(
@@ -312,7 +318,7 @@ await test("Auth and standalone items build from src alone with exact dependenci
         )
       }
     }
-    assert.equal(targets.size, 27)
+    assert.equal(targets.size, 28)
   })
 })
 

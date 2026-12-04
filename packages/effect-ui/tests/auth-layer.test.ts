@@ -42,13 +42,15 @@ it("provides English settings and no plugins by default, without calling Better 
   expect(resolved.localization.auth.signIn).toBe("Sign In")
   expect(resolved.plugins).toEqual([])
   expect(resolved.additionalFields).toEqual([])
+  expect(resolved.emailAndPassword).toEqual({ strengthMeter: true })
   expect(requests).toBe(0)
 })
 
 it("keeps the legacy factory equivalent to the static Layer", async () => {
   const options = {
     locale: translated,
-    localization: { auth: { signIn: "Acceder" } }
+    localization: { auth: { signIn: "Acceder" } },
+    emailAndPassword: { strengthMeter: false }
   }
   // oxlint-disable-next-line typescript/no-deprecated -- Exercise the public compatibility export.
   const layer = authLayer({ authClient, ...options })
@@ -58,6 +60,7 @@ it("keeps the legacy factory equivalent to the static Layer", async () => {
 
   expect(legacy).toEqual(await settings(options))
   expect(legacy.authClient).toBe(authClient)
+  expect(legacy.emailAndPassword).toEqual({ strengthMeter: false })
   expect(requests).toBe(0)
 })
 
@@ -121,7 +124,11 @@ it("resolves app-configured fields after plugin fields without leaking across ro
 
 it("keeps separately provided root settings isolated", async () => {
   const [spanish, english] = await Promise.all([
-    settings({ locale: translated, plugins: [usernamePlugin()] }),
+    settings({
+      locale: translated,
+      plugins: [usernamePlugin()],
+      emailAndPassword: { strengthMeter: false }
+    }),
     settings()
   ])
   expect(spanish.localization.auth.signIn).toBe("Iniciar sesión")
@@ -129,5 +136,7 @@ it("keeps separately provided root settings isolated", async () => {
   expect(english.localization.auth.signIn).toBe("Sign In")
   expect(english.plugins).toEqual([])
   expect(english.additionalFields).toEqual([])
+  expect(spanish.emailAndPassword).toEqual({ strengthMeter: false })
+  expect(english.emailAndPassword).toEqual({ strengthMeter: true })
   expect(requests).toBe(0)
 })

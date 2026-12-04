@@ -1,9 +1,82 @@
-import { SignUpEmail } from "@better-auth-ui/effect-ui"
+import {
+  AuthSettings,
+  SignUpEmail,
+  SignUpEmailDetailed,
+  localization
+} from "@better-auth-ui/effect-ui"
+import { createAuthClient } from "better-auth/client"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
-import { Effect, Redacted } from "effect"
+import { Effect, Layer, Redacted } from "effect"
 import { expect, it } from "vitest"
-import { SignUp } from "./components/auth/sign-up"
+import { ObservePasswordStrength } from "./components/auth/password-strength-meter"
+import { SignUp, signUpFromSettings } from "./components/auth/sign-up"
+
+const meter = Locator.attr("data-slot", "password-strength-meter")
+const meterStatus = Locator.inside(meter, Locator.attr("aria-live", "polite"))
+const {
+  passwordStrength,
+  passwordWeak,
+  passwordFair,
+  passwordGood,
+  passwordStrong
+} = localization.auth
+const meterMount = (title = passwordStrength, weak = passwordWeak) =>
+  ObservePasswordStrength({
+    copy: {
+      passwordStrength: title,
+      passwordWeak: weak,
+      passwordFair,
+      passwordGood,
+      passwordStrong
+    },
+    minLength: 8
+  })
+
+it.each(["legacy", "detailed"] as const)(
+  "uses the root meter setting in %s mode",
+  (mode) =>
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const authClient = createAuthClient({
+            baseURL: "http://127.0.0.1:9"
+          })
+          for (const enabled of [false, true]) {
+            const settings = AuthSettings.layer({
+              authClient,
+              emailAndPassword: { strengthMeter: enabled },
+              localization: {
+                auth: { passwordStrength: "Fortaleza", passwordWeak: "Débil" }
+              }
+            })
+            const layer =
+              mode === "legacy"
+                ? settings
+                : Layer.merge(
+                    settings,
+                    SignUpEmailDetailed.toLayer(() => Effect.never)
+                  )
+            const registration = yield* signUpFromSettings.pipe(
+              Effect.provide(layer)
+            )
+            expect(registration.mode).toBe(mode)
+            const scene =
+              registration.mode === "legacy"
+                ? yield* HtmlScene.make(registration.component, {})
+                : yield* HtmlScene.make(registration.component, {})
+            if (enabled) {
+              scene.expect(meter).toHaveAttribute("hidden", "")
+              scene.expectMount(meter, meterMount("Fortaleza", "Débil"))
+            } else {
+              scene.expect(meter).toBeAbsent()
+            }
+            scene.expectExact()
+          }
+        })
+      )
+    )
+)
 
 it("redacts every field at submit, disables the form while pending, and shows a generic failure", () =>
   Effect.runPromise(
@@ -24,6 +97,11 @@ it("redacts every field at submit, disables the form while pending, and shows a 
         const password = HtmlLocator.label("Password", { exact: true })
         const link = HtmlLocator.role("link", { name: /^Sign In$/u })
         scene
+          .expect(meter)
+          .toHaveAttribute("hidden", "")
+          .expect(meterStatus)
+          .toHaveAttribute("aria-atomic", "true")
+          .expectMount(meter, meterMount())
           .expectExact()
           .expect(link)
           .toHaveAttribute("href", "/auth/sign-in")
@@ -74,6 +152,7 @@ it("starts masked and changes the toggle label without commands or events", () =
         const show = HtmlLocator.role("button", { name: /^Show password$/u })
         const hide = HtmlLocator.role("button", { name: /^Hide password$/u })
         scene
+          .expectMount(meter, meterMount())
           .expect(show)
           .toExist()
           .expect(hide)
@@ -102,7 +181,12 @@ it("hides an omitted footer, renders null as inert text, and links an app destin
           exact: false
         })
         const plain = yield* HtmlScene.make(SignUp, {})
-        plain.expect(footer).toBeAbsent().expect(link).toBeAbsent()
+        plain
+          .expectMount(meter, meterMount())
+          .expect(footer)
+          .toBeAbsent()
+          .expect(link)
+          .toBeAbsent()
         plain.expect(Locator.text("OR", { exact: true })).toBeAbsent()
         for (const name of [
           "Continue with Magic Link",
@@ -113,6 +197,7 @@ it("hides an omitted footer, renders null as inert text, and links an app destin
         }
         const preview = yield* HtmlScene.make(SignUp, { signInHref: null })
         preview
+          .expectMount(meter, meterMount())
           .expect(footer)
           .toExist()
           .expect(link)
@@ -124,7 +209,11 @@ it("hides an omitted footer, renders null as inert text, and links an app destin
         const linked = yield* HtmlScene.make(SignUp, {
           signInHref: "/auth/sign-in"
         })
-        linked.expect(link).toExist().expectExact()
+        linked
+          .expectMount(meter, meterMount())
+          .expect(link)
+          .toExist()
+          .expectExact()
         expect(linked.current.emitted).toEqual([])
       })
     )
@@ -142,6 +231,7 @@ it("shows an accessible error for an overlength password without dispatch or acc
           password: "x".repeat(129)
         }
         scene
+          .expectMount(meter, meterMount())
           .fire(HtmlLocator.role("form", { name: "Sign Up" }), "submit", {
             fields,
             entries: Object.entries(fields)

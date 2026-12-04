@@ -23,9 +23,9 @@ view: (h) =>
   })
 ```
 
-Provide `signUpEmailLayer` with your Better Auth client and its username plugin in the app Layer.
+Provide `signUpEmailLayer` with your Better Auth client and its username plugin in the app Layer. Sign Up shows an advisory [password strength meter](/docs/effectcn/concepts/passwords). To hide it, set `emailAndPassword.strengthMeter: false` in `AuthSettings.layer` and resolve `signUpFromSettings` before mounting.
 
-To show a localized error on the password field, resolve `signUpFromSettings` with `AuthSettings.layer({ authClient })` and provide both `signUpEmailDetailedLayer(authClient)` and the legacy `signUpEmailLayer(authClient)` in the same environment. Narrow the result by `mode` (`detailed` or `legacy`) before mounting its `component`. The direct Username example opts in; plain `SignUp` still uses the legacy layer. The field error displays the exact `PASSWORD_COMPROMISED` rejection returned by Better Auth. It does not add a password lookup or retry.
+To show a localized error on the password field, resolve `signUpFromSettings` with `AuthSettings.layer({ authClient })` and provide both `signUpEmailDetailedLayer(authClient)` and the legacy `signUpEmailLayer(authClient)` in the same environment. Narrow the result by `mode` (`detailed` or `legacy`) before mounting its `component`. The direct Username example opts in; plain `SignUp` still uses the legacy layer. An exact `PASSWORD_COMPROMISED` result selects localized field copy; the view does not display the provider's message. It does not add a password lookup or retry.
 
 ## Installation
 

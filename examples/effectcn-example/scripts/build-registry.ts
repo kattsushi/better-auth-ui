@@ -145,7 +145,13 @@ const items: readonly Item[] = [
     name: "sign-up",
     title: "Sign Up",
     items: ["nova", "card", "field", "input", "button"],
-    files: [["auth/sign-up.ts", "src/components/auth/sign-up.ts"]]
+    files: [
+      ["auth/sign-up.ts", "src/components/auth/sign-up.ts"],
+      [
+        "auth/password-strength-meter.ts",
+        "src/components/auth/password-strength-meter.ts"
+      ]
+    ]
   },
   {
     name: "sign-out",

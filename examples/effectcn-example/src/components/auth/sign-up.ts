@@ -18,6 +18,10 @@ import {
   FieldRoot
 } from "#ui/field"
 import { InputGroup } from "#ui/input"
+import {
+  type PasswordStrengthCopy,
+  renderPasswordStrengthMeter
+} from "./password-strength-meter"
 
 const interactionMessages = {
   Submitted: {
@@ -135,7 +139,9 @@ const registrationUpdates =
       : $.evolve({ status: "failed" })
   }
 
-const presentation = <Outcome>() => ({
+const presentation = <Outcome>(
+  meterCopy: PasswordStrengthCopy | undefined
+) => ({
   init: ($: Component.Init<Model, Message<Outcome>, Event, Props>) =>
     $.set({ status: "idle", visible: false }),
   view: (
@@ -343,6 +349,13 @@ const presentation = <Outcome>() => ({
                                 )
                             )
                         : control,
+                      isPassword &&
+                        meterCopy &&
+                        renderPasswordStrengthMeter(
+                          h,
+                          meterCopy,
+                          minPasswordLength
+                        ),
                       issue &&
                         renderFieldIssue(h, field)
                           ?.attrs({ role: "alert", "data-slot": "field-error" })
@@ -409,27 +422,33 @@ const presentation = <Outcome>() => ({
   }
 })
 
-export const SignUp = signUpDefinition(SignUpMessage).make({
-  ...presentation<typeof SignUpOutcome.Type>(),
-  update: registrationUpdates<typeof SignUpOutcome.Type, SignUpEmail>(
-    (args) =>
-      SignUpEmail.make(args).pipe(
-        Command.map((outcome) => SignUpMessage.Settled({ outcome }))
-      ),
-    copy.passwordCompromised
-  )
-})
+const makeLegacySignUp = (meterCopy: PasswordStrengthCopy | undefined) =>
+  signUpDefinition(SignUpMessage).make({
+    ...presentation<typeof SignUpOutcome.Type>(meterCopy),
+    update: registrationUpdates<typeof SignUpOutcome.Type, SignUpEmail>(
+      (args) =>
+        SignUpEmail.make(args).pipe(
+          Command.map((outcome) => SignUpMessage.Settled({ outcome }))
+        ),
+      copy.passwordCompromised
+    )
+  })
+
+export const SignUp = makeLegacySignUp(copy)
 
 /** Bind detailed breach feedback when the application supplies that command. */
 export const signUpFromSettings = Effect.gen(function* () {
   const settings = yield* AuthSettings
+  const meterCopy = settings.emailAndPassword.strengthMeter
+    ? settings.localization.auth
+    : undefined
   const detailed = yield* Effect.serviceOption(SignUpEmailDetailed)
   if (Option.isNone(detailed))
-    return { mode: "legacy", component: SignUp } as const
+    return { mode: "legacy", component: makeLegacySignUp(meterCopy) } as const
 
   const component = signUpDefinition(DetailedSignUpMessage)
     .make({
-      ...presentation<typeof SignUpEmailDetailedOutcome.Type>(),
+      ...presentation<typeof SignUpEmailDetailedOutcome.Type>(meterCopy),
       update: registrationUpdates<
         typeof SignUpEmailDetailedOutcome.Type,
         SignUpEmailDetailed
