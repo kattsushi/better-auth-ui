@@ -209,7 +209,7 @@ function start() {
     )
     const app = Effect.gen(function* () {
       const registrationView = yield* signUpFromSettings
-      const props = { signInHref: signInPath }
+      const props = { signInHref: signInPath, exampleLayout: true }
       const options = {
         onEmit: () => {
           window.location.assign(accountPath)

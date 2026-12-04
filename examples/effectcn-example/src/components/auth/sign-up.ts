@@ -62,6 +62,7 @@ type Submission = Omit<
 >
 
 const props = Schema.Struct({
+  exampleLayout: Schema.optional(Schema.Boolean),
   signInHref: Schema.optional(Schema.NullOr(Schema.String))
 })
 const model = Schema.Struct({
@@ -141,7 +142,7 @@ const presentation = <Outcome>() => ({
     h: View.WithTags<Message<Outcome>, Props, Html.Elements>,
     { status, visible, passwordIssue }: Model
   ) => {
-    const { signInHref } = h.props
+    const { exampleLayout, signInHref } = h.props
     const disabled = status === "pending" || status === "accepted"
     const toggleLabel = visible ? copy.hidePassword : copy.showPassword
     const eye = visible
@@ -187,6 +188,67 @@ const presentation = <Outcome>() => ({
             }),
             h.circle.attrs({ cx: "12", cy: "12", r: "3" })
           )
+    const githubIcon = h.svg
+      .attrs({ viewBox: "0 0 24 24", "aria-hidden": "true" })
+      .children(
+        h.path.attrs({
+          fill: "currentColor",
+          d: "M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+        })
+      )
+    const exampleIcon = (paths: readonly string[]) =>
+      h.svg
+        .attrs({
+          viewBox: "0 0 24 24",
+          fill: "none",
+          stroke: "currentColor",
+          "stroke-width": "2",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+          "aria-hidden": "true"
+        })
+        .children(...paths.map((path) => h.path.attr("d", path)))
+    const exampleMethods = [
+      [
+        "Magic Link",
+        exampleIcon([
+          "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+          "m22 6-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 6"
+        ])
+      ],
+      [
+        "Email Code",
+        exampleIcon([
+          "M14.5 9.5h.01",
+          "M17.815 14a6.5 6.5 0 1 0-7.63-7.63.53.53 0 0 1-.142.29l-7.75 7.75A1 1 0 0 0 2 15.12V21a1 1 0 0 0 1 1h5.88a1 1 0 0 0 .71-.29L11 20v-2h2a1 1 0 0 0 1-1v-2h2l1.815-1z"
+        ])
+      ]
+    ] as const
+    // Fixture previews show these methods without wiring them to auth.
+    const placeholder = (provider: string, icon: typeof githubIcon) =>
+      h.button
+        .attrs({
+          type: "button",
+          disabled: "",
+          "aria-disabled": "true",
+          tabindex: "-1",
+          "data-slot": "button",
+          "data-variant": "outline",
+          "data-size": "default"
+        })
+        .class(
+          "inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-sm font-medium whitespace-nowrap dark:border-input dark:bg-input/30 [&_svg]:size-4 [&_svg]:shrink-0"
+        )
+        .children(icon, copy.continueWith.replace("{{provider}}", provider))
+    const submit = Button(h, { props: { type: "submit", disabled } })
+      .attrs({
+        "data-slot": "button",
+        "data-variant": "default",
+        "data-size": "default",
+        "aria-busy": status === "pending" ? "true" : undefined
+      })
+      .attr("class", nova.submit)
+      .children(copy.signUp)
     return Card(h, { className: "w-full max-w-sm" }).children(
       CardHeader(h).children(CardTitle(h).children(copy.signUp)),
       CardContent(h).children(
@@ -294,16 +356,37 @@ const presentation = <Outcome>() => ({
                 .attr("role", "alert")
                 .class("text-sm text-destructive")
                 .children("Could not confirm sign-up."),
-            Button(h, { props: { type: "submit", disabled } })
-              .attrs({
-                "data-slot": "button",
-                "data-variant": "default",
-                "data-size": "default",
-                "aria-busy": status === "pending" ? "true" : undefined
-              })
-              .attr("class", nova.submit)
-              .children(copy.signUp)
+            exampleLayout
+              ? h.div
+                  .class("flex flex-col gap-3")
+                  .children(
+                    submit,
+                    ...exampleMethods.map(([provider, icon]) =>
+                      placeholder(provider, icon)
+                    )
+                  )
+              : submit
           ),
+        exampleLayout &&
+          h.div
+            .class("mt-6 flex flex-col gap-6")
+            .children(
+              h.div
+                .attr("data-slot", "field-separator")
+                .class("relative -my-2 flex h-5 items-center text-xs")
+                .children(
+                  h.div
+                    .attr("aria-hidden", "true")
+                    .class("absolute inset-x-0 top-1/2 h-px bg-border"),
+                  h.span
+                    .attr("data-slot", "field-separator-content")
+                    .class(
+                      "relative mx-auto bg-card px-2 text-muted-foreground"
+                    )
+                    .children(copy.or)
+                ),
+              placeholder("GitHub", githubIcon)
+            ),
         // The app controls the destination; following it does not dispatch.
         signInHref !== undefined &&
           h.div.class("mt-4 flex w-full flex-col items-center gap-3").children(

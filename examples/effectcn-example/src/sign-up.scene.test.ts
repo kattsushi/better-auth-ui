@@ -103,6 +103,14 @@ it("hides an omitted footer, renders null as inert text, and links an app destin
         })
         const plain = yield* HtmlScene.make(SignUp, {})
         plain.expect(footer).toBeAbsent().expect(link).toBeAbsent()
+        plain.expect(Locator.text("OR", { exact: true })).toBeAbsent()
+        for (const name of [
+          "Continue with Magic Link",
+          "Continue with Email Code",
+          "Continue with GitHub"
+        ]) {
+          plain.expect(HtmlLocator.role("button", { name })).toBeAbsent()
+        }
         const preview = yield* HtmlScene.make(SignUp, { signInHref: null })
         preview
           .expect(footer)

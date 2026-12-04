@@ -107,7 +107,7 @@ const PublicPage = Html.component({
       })
     }
     return SignUp(h, {
-      props: { signInHref: signInPath },
+      props: { signInHref: signInPath, exampleLayout: true },
       onEmit: { Accepted: () => Message.AcceptedSignUp() }
     })
   }
