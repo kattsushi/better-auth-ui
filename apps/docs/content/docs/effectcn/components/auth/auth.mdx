@@ -31,6 +31,49 @@ npx shadcn@latest add /absolute/path/to/registry/auth-view.json
 
 For direct EffectCN primitives, follow the [local opt-in Quick Start](/docs/effectcn#local-opt-in-with-effectcn) and add its generated `auth-view.json`. Both variants install Auth with Sign In only and export `authViewLayer` from the installed `auth.ts`.
 
+## Opt in to email registration
+
+The default `auth-view` item stays Sign In only. Install the separate `auth-with-sign-up` item from either generated local registry to include email registration:
+
+```npm
+npx shadcn@latest add /absolute/path/to/registry/auth-with-sign-up.json
+```
+
+Enable email/password registration on your Better Auth server. The installed form asks for name, email, and password, not a username. The app chooses `view: "sign-up"` to render registration and owns navigation after `SignedIn`.
+
+```ts
+import {
+  AuthSettings,
+  signUpWithEmailDetailedLayer,
+  signUpWithEmailLayer
+} from "@better-auth-ui/effect-ui"
+import { BrowserHost } from "effect/ui/html"
+import { Effect, Layer } from "effect"
+import { authViewLayer } from "@/components/auth/auth"
+import { authWithSignUpFromSettings } from "@/components/auth/auth-with-sign-up"
+import { authClient } from "@/lib/auth-client"
+
+const authSettings = AuthSettings.layer({ authClient })
+const layers = Layer.mergeAll(
+  authViewLayer,
+  signUpWithEmailLayer(authClient),
+  signUpWithEmailDetailedLayer(authClient)
+).pipe(Layer.provideMerge(authSettings))
+
+const container = document.getElementById("app")
+if (!container) throw new Error("Missing Auth mount element")
+
+Effect.runFork(Effect.gen(function* () {
+  const AuthWithSignUp = yield* authWithSignUpFromSettings
+  yield* Layer.launch(BrowserHost.mount(AuthWithSignUp, {
+    view: "sign-up",
+    signInHref: "/auth/sign-in"
+  }, container))
+}).pipe(Effect.provide(layers)))
+```
+
+Omit `signUpWithEmailDetailedLayer` for generic rejection feedback. With it provided, an exact breach result shows localized password-field copy. The advisory [strength meter](/docs/effectcn/concepts/passwords) is enabled by default and respects the root opt-out. Neither feature changes the server's password policy.
+
 ## Props
 
 <TypeTable type={{

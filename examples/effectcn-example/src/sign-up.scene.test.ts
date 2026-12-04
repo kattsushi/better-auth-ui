@@ -2,6 +2,8 @@ import {
   AuthSettings,
   SignUpEmail,
   SignUpEmailDetailed,
+  SignUpWithEmail,
+  SignUpWithEmailDetailed,
   localization
 } from "@better-auth-ui/effect-ui"
 import { createAuthClient } from "better-auth/client"
@@ -10,7 +12,11 @@ import { Locator } from "effect/ui/testing"
 import { Effect, Layer, Redacted } from "effect"
 import { expect, it } from "vitest"
 import { ObservePasswordStrength } from "./components/auth/password-strength-meter"
-import { SignUp, signUpFromSettings } from "./components/auth/sign-up"
+import {
+  SignUp,
+  signUpFromSettings,
+  signUpWithEmailFromSettings
+} from "./components/auth/sign-up"
 
 const meter = Locator.attr("data-slot", "password-strength-meter")
 const meterStatus = Locator.inside(meter, Locator.attr("aria-live", "polite"))
@@ -83,6 +89,7 @@ it("redacts every field at submit, disables the form while pending, and shows a 
     Effect.scoped(
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(SignUp, {
+          exampleLayout: true,
           signInHref: "/auth/sign-in"
         })
         const fields = {
@@ -97,6 +104,12 @@ it("redacts every field at submit, disables the form while pending, and shows a 
         const password = HtmlLocator.label("Password", { exact: true })
         const link = HtmlLocator.role("link", { name: /^Sign In$/u })
         scene
+          .expect(HtmlLocator.label("Username", { exact: true }))
+          .toExist()
+          .expect(
+            HtmlLocator.role("button", { name: "Continue with Email Code" })
+          )
+          .toBeDisabled()
           .expect(meter)
           .toHaveAttribute("hidden", "")
           .expect(meterStatus)
@@ -255,3 +268,98 @@ it("shows an accessible error for an overlength password without dispatch or acc
       })
     )
   ))
+
+it.each(["legacy", "detailed"] as const)(
+  "submits only redacted email registration fields and handles %s feedback",
+  (mode) =>
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const settings = AuthSettings.layer({
+            authClient: createAuthClient({ baseURL: "http://127.0.0.1:9" }),
+            emailAndPassword: { strengthMeter: mode === "detailed" },
+            localization: {
+              auth: {
+                passwordStrength: "Fortaleza",
+                passwordWeak: "Débil",
+                passwordCompromised: "Usa una contraseña diferente."
+              }
+            }
+          })
+          const detailed =
+            mode === "detailed"
+              ? signUpWithEmailFromSettings.pipe(
+                  Effect.provide(
+                    SignUpWithEmailDetailed.toLayer(() => Effect.never)
+                  )
+                )
+              : signUpWithEmailFromSettings.pipe(
+                  Effect.provide(
+                    SignUpEmailDetailed.toLayer(() => Effect.never)
+                  )
+                )
+          const binding = yield* detailed.pipe(Effect.provide(settings))
+          expect(binding.mode).toBe(mode)
+          const scene =
+            binding.mode === "legacy"
+              ? yield* HtmlScene.make(binding.component, {})
+              : yield* HtmlScene.make(binding.component, {})
+          const form = HtmlLocator.role("form", { name: "Sign Up" })
+          const password = HtmlLocator.label("Password", { exact: true })
+          const submit = HtmlLocator.role("button", { name: "Sign Up" })
+          const alert = HtmlLocator.role("alert")
+          scene.expect(Locator.attr("name", "username")).toBeAbsent()
+          scene
+            .expect(HtmlLocator.role("link", { name: "Sign In" }))
+            .toBeAbsent()
+          for (const label of ["Name", "Email", "Password"]) {
+            scene.expect(HtmlLocator.label(label, { exact: true })).toExist()
+          }
+          if (mode === "detailed") {
+            scene.expect(meter).toHaveAttribute("hidden", "")
+            scene.expectMount(meter, meterMount("Fortaleza", "Débil"))
+          } else {
+            scene.expect(meter).toBeAbsent()
+          }
+          scene.expectExact()
+
+          const fields = {
+            name: "Synthetic name",
+            email: "synthetic@example.test",
+            password: " synthetic-password "
+          }
+          const submitEvent = {
+            fields: { ...fields, username: "not-part-of-the-contract" },
+            entries: Object.entries(fields)
+          }
+          const args = {
+            name: Redacted.make(fields.name),
+            email: Redacted.make(fields.email),
+            password: Redacted.make(fields.password)
+          }
+          scene.fire(form, "submit", submitEvent).expect(submit).toBeDisabled()
+          if (mode === "detailed") {
+            scene
+              .expectExact(SignUpWithEmailDetailed.make(args))
+              .resolve(SignUpWithEmailDetailed, { _tag: "PasswordCompromised" })
+              .expect(alert)
+              .toHaveText("Usa una contraseña diferente.")
+              .expect(password)
+              .toHaveAttribute("aria-invalid", "true")
+              .fire(password, "input", { value: fields.password })
+              .expectExact()
+              .expect(alert)
+              .toBeAbsent()
+          } else {
+            scene
+              .expectExact(SignUpWithEmail.make(args))
+              .resolve(SignUpWithEmail, { _tag: "Unconfirmed" })
+              .expect(alert)
+              .toHaveText("Could not confirm sign-up.")
+          }
+          scene.expect(submit).toBeDisabled(false)
+          expect(scene.current.emitted).toEqual([])
+        })
+      )
+    )
+)

@@ -142,6 +142,14 @@ const items: readonly Item[] = [
     files: [["auth/auth.ts", "src/components/auth/auth.ts"]]
   },
   {
+    name: "auth-with-sign-up",
+    title: "Auth with Sign Up",
+    items: ["auth-view", "sign-up"],
+    files: [
+      ["auth/auth-with-sign-up.ts", "src/components/auth/auth-with-sign-up.ts"]
+    ]
+  },
+  {
     name: "sign-up",
     title: "Sign Up",
     items: ["nova", "card", "field", "input", "button"],
@@ -290,6 +298,11 @@ const directDependencies = new Map<string, readonly string[]>([
     ["nova", "card", ...primitives.map((name) => `@effectcn/${name}`)]
   ],
   ["auth-view", ["sign-in"]],
+  ["auth-with-sign-up", ["auth-view", "sign-up"]],
+  [
+    "sign-up",
+    ["nova", "card", "@effectcn/field", "@effectcn/input", "@effectcn/button"]
+  ],
   ["toaster", ["nova", "@effectcn/toast"]],
   ["error-toaster", ["toaster"]]
 ])

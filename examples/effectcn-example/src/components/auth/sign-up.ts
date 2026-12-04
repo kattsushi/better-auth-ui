@@ -4,7 +4,9 @@ import {
   SignUpEmail,
   SignUpEmailDetailed,
   SignUpEmailDetailedOutcome,
-  SignUpOutcome
+  SignUpOutcome,
+  SignUpWithEmail,
+  SignUpWithEmailDetailed
 } from "@better-auth-ui/effect-ui"
 import { Command, Component, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
@@ -23,6 +25,7 @@ import {
   renderPasswordStrengthMeter
 } from "./password-strength-meter"
 
+const passwordMessages = { ToggledPassword: {}, EditedPassword: {} }
 const interactionMessages = {
   Submitted: {
     name: Schema.Redacted(Schema.String),
@@ -30,8 +33,15 @@ const interactionMessages = {
     username: Schema.Redacted(Schema.String),
     password: Schema.Redacted(Schema.String)
   },
-  ToggledPassword: {},
-  EditedPassword: {}
+  ...passwordMessages
+}
+const emailInteractionMessages = {
+  ...passwordMessages,
+  Submitted: {
+    name: interactionMessages.Submitted.name,
+    email: interactionMessages.Submitted.email,
+    password: interactionMessages.Submitted.password
+  }
 }
 
 export const SignUpMessage = UiSchema.TaggedEnum({
@@ -40,6 +50,14 @@ export const SignUpMessage = UiSchema.TaggedEnum({
 })
 const DetailedSignUpMessage = UiSchema.TaggedEnum({
   ...interactionMessages,
+  Settled: { outcome: SignUpEmailDetailedOutcome }
+})
+const EmailSignUpMessage = UiSchema.TaggedEnum({
+  ...emailInteractionMessages,
+  Settled: { outcome: SignUpOutcome }
+})
+const DetailedEmailSignUpMessage = UiSchema.TaggedEnum({
+  ...emailInteractionMessages,
   Settled: { outcome: SignUpEmailDetailedOutcome }
 })
 export const SignUpEvent = UiSchema.TaggedEnum({ Accepted: {} })
@@ -65,6 +83,9 @@ type Submission = Omit<
   "_tag"
 >
 
+type EmailSubmission = Omit<Submission, "username">
+type Submitted<Fields> = { readonly _tag: "Submitted" } & Fields
+
 const props = Schema.Struct({
   exampleLayout: Schema.optional(Schema.Boolean),
   signInHref: Schema.optional(Schema.NullOr(Schema.String))
@@ -86,23 +107,33 @@ const signUpDefinition = <Msg>(message: Schema.Codec<Msg>) =>
 
 type Model = typeof model.Type
 type Props = typeof props.Type
-type Message<Outcome> =
-  | Exclude<typeof SignUpMessage.Type, { _tag: "Settled" }>
+type Message<Fields, Outcome> =
+  | Submitted<Fields>
+  | Extract<
+      typeof SignUpMessage.Type,
+      { _tag: "ToggledPassword" | "EditedPassword" }
+    >
   | { readonly _tag: "Settled"; readonly outcome: Outcome }
 type Event = typeof SignUpEvent.Type
 
 const registrationUpdates =
-  <Outcome extends typeof SignUpEmailDetailedOutcome.Type, R>(
-    submit: (args: Submission) => Command.Command<Message<Outcome>, R>,
+  <
+    Fields extends EmailSubmission,
+    Outcome extends typeof SignUpEmailDetailedOutcome.Type,
+    R
+  >(
+    submit: (
+      message: Submitted<Fields>
+    ) => Command.Command<Message<Fields, Outcome>, R>,
     compromisedCopy: string
   ) =>
   (
-    $: Component.Step<Model, Message<Outcome>, Event>,
-    message: Message<Outcome>
+    $: Component.Step<Model, Message<Fields, Outcome>, Event>,
+    message: Message<Fields, Outcome>
   ) => {
     const { _tag: tag } = message
     if (tag === "Submitted") {
-      const { name, email, username, password } = message
+      const { password } = message
       if ($.model.status === "pending" || $.model.status === "accepted")
         return $.model
       const length = Redacted.value(password).length
@@ -117,7 +148,7 @@ const registrationUpdates =
         status: "pending",
         visible: false,
         passwordIssue: undefined
-      }).run(submit({ name, email, username, password }))
+      }).run(submit(message))
     }
     if (tag === "ToggledPassword") {
       return $.model.status === "pending" || $.model.status === "accepted"
@@ -139,13 +170,15 @@ const registrationUpdates =
       : $.evolve({ status: "failed" })
   }
 
-const presentation = <Outcome>(
-  meterCopy: PasswordStrengthCopy | undefined
+const presentation = <Fields extends EmailSubmission, Outcome>(
+  meterCopy: PasswordStrengthCopy | undefined,
+  formControls: readonly (typeof controls)[number][],
+  submitted: (fields: Readonly<Record<string, string>>) => Submitted<Fields>
 ) => ({
-  init: ($: Component.Init<Model, Message<Outcome>, Event, Props>) =>
+  init: ($: Component.Init<Model, Message<Fields, Outcome>, Event, Props>) =>
     $.set({ status: "idle", visible: false }),
   view: (
-    h: View.WithTags<Message<Outcome>, Props, Html.Elements>,
+    h: View.WithTags<Message<Fields, Outcome>, Props, Html.Elements>,
     { status, visible, passwordIssue }: Model
   ) => {
     const { exampleLayout, signInHref } = h.props
@@ -266,19 +299,11 @@ const presentation = <Outcome>(
           })
           .class(nova.group)
           // Form values stay in the DOM until submit. Redact before dispatch.
-          .on(
-            "submit",
-            ({ fields }) =>
-              SignUpMessage.Submitted({
-                name: Redacted.make(fields["name"] ?? ""),
-                email: Redacted.make(fields["email"] ?? ""),
-                username: Redacted.make(fields["username"] ?? ""),
-                password: Redacted.make(fields["password"] ?? "")
-              }),
-            { preventDefault: "always" }
-          )
+          .on("submit", ({ fields }) => submitted(fields), {
+            preventDefault: "always"
+          })
           .children(
-            ...controls.map((spec) => {
+            ...formControls.map((spec) => {
               const [name, label, hint, type, minlength, maxlength] = spec
               const isPassword = name === "password"
               const issue = isPassword ? passwordIssue : undefined
@@ -422,12 +447,44 @@ const presentation = <Outcome>(
   }
 })
 
+const readEmailFields = (
+  fields: Readonly<Record<string, string>>
+): EmailSubmission => ({
+  name: Redacted.make(fields["name"] ?? ""),
+  email: Redacted.make(fields["email"] ?? ""),
+  password: Redacted.make(fields["password"] ?? "")
+})
+
+const emailControls = controls.filter(([name]) => name !== "username")
+const emailPresentation = <Outcome>(
+  meterCopy: PasswordStrengthCopy | undefined
+) =>
+  presentation<EmailSubmission, Outcome>(meterCopy, emailControls, (fields) =>
+    EmailSignUpMessage.Submitted(readEmailFields(fields))
+  )
+const usernamePresentation = <Outcome>(
+  meterCopy: PasswordStrengthCopy | undefined
+) =>
+  presentation<Submission, Outcome>(meterCopy, controls, (fields) => {
+    const { name, email, password } = readEmailFields(fields)
+    return SignUpMessage.Submitted({
+      name,
+      email,
+      username: Redacted.make(fields["username"] ?? ""),
+      password
+    })
+  })
+
 const makeLegacySignUp = (meterCopy: PasswordStrengthCopy | undefined) =>
   signUpDefinition(SignUpMessage).make({
-    ...presentation<typeof SignUpOutcome.Type>(meterCopy),
-    update: registrationUpdates<typeof SignUpOutcome.Type, SignUpEmail>(
-      (args) =>
-        SignUpEmail.make(args).pipe(
+    ...usernamePresentation<typeof SignUpOutcome.Type>(meterCopy),
+    update: registrationUpdates<
+      Submission,
+      typeof SignUpOutcome.Type,
+      SignUpEmail
+    >(
+      ({ name, email, username, password }) =>
+        SignUpEmail.make({ name, email, username, password }).pipe(
           Command.map((outcome) => SignUpMessage.Settled({ outcome }))
         ),
       copy.passwordCompromised
@@ -436,31 +493,87 @@ const makeLegacySignUp = (meterCopy: PasswordStrengthCopy | undefined) =>
 
 export const SignUp = makeLegacySignUp(copy)
 
+const resolvedMeterCopy = (settings: AuthSettings["Service"]) =>
+  settings.emailAndPassword.strengthMeter
+    ? settings.localization.auth
+    : undefined
+
 /** Bind detailed breach feedback when the application supplies that command. */
 export const signUpFromSettings = Effect.gen(function* () {
   const settings = yield* AuthSettings
-  const meterCopy = settings.emailAndPassword.strengthMeter
-    ? settings.localization.auth
-    : undefined
+  const meterCopy = resolvedMeterCopy(settings)
   const detailed = yield* Effect.serviceOption(SignUpEmailDetailed)
   if (Option.isNone(detailed))
     return { mode: "legacy", component: makeLegacySignUp(meterCopy) } as const
 
   const component = signUpDefinition(DetailedSignUpMessage)
     .make({
-      ...presentation<typeof SignUpEmailDetailedOutcome.Type>(meterCopy),
+      ...usernamePresentation<typeof SignUpEmailDetailedOutcome.Type>(
+        meterCopy
+      ),
       update: registrationUpdates<
+        Submission,
         typeof SignUpEmailDetailedOutcome.Type,
         SignUpEmailDetailed
       >(
-        (args) =>
-          SignUpEmailDetailed.make(args).pipe(
+        ({ name, email, username, password }) =>
+          SignUpEmailDetailed.make({ name, email, username, password }).pipe(
             Command.map((outcome) => DetailedSignUpMessage.Settled({ outcome }))
           ),
         settings.localization.auth.passwordCompromised
       )
     })
     .pipe(Component.provide(Layer.succeed(SignUpEmailDetailed, detailed.value)))
+  return { mode: "detailed", component } as const
+})
+
+const makeLegacyEmailSignUp = (meterCopy: PasswordStrengthCopy | undefined) =>
+  signUpDefinition(EmailSignUpMessage).make({
+    ...emailPresentation<typeof SignUpOutcome.Type>(meterCopy),
+    update: registrationUpdates<
+      EmailSubmission,
+      typeof SignUpOutcome.Type,
+      SignUpWithEmail
+    >(
+      ({ name, email, password }) =>
+        SignUpWithEmail.make({ name, email, password }).pipe(
+          Command.map((outcome) => EmailSignUpMessage.Settled({ outcome }))
+        ),
+      copy.passwordCompromised
+    )
+  })
+
+/** Bind vanilla email registration, optionally with breach feedback. */
+export const signUpWithEmailFromSettings = Effect.gen(function* () {
+  const settings = yield* AuthSettings
+  const meterCopy = resolvedMeterCopy(settings)
+  const detailed = yield* Effect.serviceOption(SignUpWithEmailDetailed)
+  if (Option.isNone(detailed))
+    return {
+      mode: "legacy",
+      component: makeLegacyEmailSignUp(meterCopy)
+    } as const
+
+  const component = signUpDefinition(DetailedEmailSignUpMessage)
+    .make({
+      ...emailPresentation<typeof SignUpEmailDetailedOutcome.Type>(meterCopy),
+      update: registrationUpdates<
+        EmailSubmission,
+        typeof SignUpEmailDetailedOutcome.Type,
+        SignUpWithEmailDetailed
+      >(
+        ({ name, email, password }) =>
+          SignUpWithEmailDetailed.make({ name, email, password }).pipe(
+            Command.map((outcome) =>
+              DetailedEmailSignUpMessage.Settled({ outcome })
+            )
+          ),
+        settings.localization.auth.passwordCompromised
+      )
+    })
+    .pipe(
+      Component.provide(Layer.succeed(SignUpWithEmailDetailed, detailed.value))
+    )
   return { mode: "detailed", component } as const
 })
 

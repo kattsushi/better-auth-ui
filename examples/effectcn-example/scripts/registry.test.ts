@@ -182,6 +182,20 @@ await test("Auth and standalone items build from src alone with exact dependenci
         ]
       ]
     )
+    const authWithSignUp = await read("auth-with-sign-up")
+    assert.deepEqual(
+      authWithSignUp.registryDependencies,
+      ["auth-view", "sign-up"].map((name) => join(output, `${name}.json`))
+    )
+    assert.deepEqual(
+      authWithSignUp.files.map(({ path, target }) => [path, target]),
+      [
+        [
+          "auth/auth-with-sign-up.ts",
+          "~/src/components/auth/auth-with-sign-up.ts"
+        ]
+      ]
+    )
     const verifyEmailOtp = await read("verify-email-otp")
     assert.deepEqual(
       verifyEmailOtp.registryDependencies,
@@ -273,6 +287,7 @@ await test("Auth and standalone items build from src alone with exact dependenci
       "auth-redirect",
       "sign-out",
       "auth-view",
+      "auth-with-sign-up",
       "sign-in",
       "error-toaster",
       "toaster",
@@ -318,12 +333,22 @@ await test("Auth and standalone items build from src alone with exact dependenci
         )
       }
     }
-    assert.equal(targets.size, 28)
+    assert.equal(targets.size, 29)
   })
 })
 
 const directFiles = {
   "auth-view": [["auth/auth.ts", "src/components/auth/auth.ts"]],
+  "auth-with-sign-up": [
+    ["auth/auth-with-sign-up.ts", "src/components/auth/auth-with-sign-up.ts"]
+  ],
+  "sign-up": [
+    ["auth/sign-up.ts", "src/components/auth/sign-up.ts"],
+    [
+      "auth/password-strength-meter.ts",
+      "src/components/auth/password-strength-meter.ts"
+    ]
+  ],
   "sign-in": [
     ["auth/sign-in.ts", "src/components/auth/sign-in.ts"],
     ["auth/sign-in.css", "src/components/auth/sign-in.css"]
@@ -342,6 +367,14 @@ async function assertDirectRegistry(
 ) {
   const dependencies = {
     "auth-view": [directAddress("sign-in")],
+    "auth-with-sign-up": [directAddress("auth-view"), directAddress("sign-up")],
+    "sign-up": [
+      leafAddress("nova"),
+      leafAddress("card"),
+      "@effectcn/field",
+      "@effectcn/input",
+      "@effectcn/button"
+    ],
     "sign-in": [
       leafAddress("nova"),
       leafAddress("card"),
@@ -396,7 +429,7 @@ await test("the hosted EffectCN graph is additive and uses unprojected app sourc
     const legacy = join(root, "effect-ui-kit")
     const legacyStyle = join(root, "styles/effect-ui-kit")
     const names = (await readdir(legacy)).sort()
-    assert.equal(names.length, 24)
+    assert.equal(names.length, 25)
     assert.deepEqual((await readdir(legacyStyle)).sort(), names)
     for (const name of names) {
       assert.deepEqual(
