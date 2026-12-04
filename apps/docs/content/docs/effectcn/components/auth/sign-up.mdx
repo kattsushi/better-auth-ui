@@ -25,6 +25,8 @@ view: (h) =>
 
 Provide `signUpEmailLayer` with your Better Auth client and its username plugin in the app Layer.
 
+To show a localized error on the password field, resolve `signUpFromSettings` with `AuthSettings.layer({ authClient })` and provide both `signUpEmailDetailedLayer(authClient)` and the legacy `signUpEmailLayer(authClient)` in the same environment. Narrow the result by `mode` (`detailed` or `legacy`) before mounting its `component`. The direct Username example opts in; plain `SignUp` still uses the legacy layer. The field error displays the exact `PASSWORD_COMPROMISED` rejection returned by Better Auth. It does not add a password lookup or retry.
+
 ## Installation
 
 Supply the private `@better-auth-ui/effect-ui` SDK in your app before installing the component.

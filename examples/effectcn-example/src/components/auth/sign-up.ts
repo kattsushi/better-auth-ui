@@ -1,12 +1,15 @@
 import {
+  AuthSettings,
   localization,
   SignUpEmail,
+  SignUpEmailDetailed,
+  SignUpEmailDetailedOutcome,
   SignUpOutcome
 } from "@better-auth-ui/effect-ui"
-import { Command, UiSchema } from "effect/ui"
+import { Command, Component, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Field } from "effect/ui/kit"
-import { Redacted, Schema } from "effect"
+import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Button } from "#ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card"
 import {
@@ -16,16 +19,24 @@ import {
 } from "#ui/field"
 import { InputGroup } from "#ui/input"
 
-export const SignUpMessage = UiSchema.TaggedEnum({
+const interactionMessages = {
   Submitted: {
     name: Schema.Redacted(Schema.String),
     email: Schema.Redacted(Schema.String),
     username: Schema.Redacted(Schema.String),
     password: Schema.Redacted(Schema.String)
   },
-  Settled: { outcome: SignUpOutcome },
   ToggledPassword: {},
   EditedPassword: {}
+}
+
+export const SignUpMessage = UiSchema.TaggedEnum({
+  ...interactionMessages,
+  Settled: { outcome: SignUpOutcome }
+})
+const DetailedSignUpMessage = UiSchema.TaggedEnum({
+  ...interactionMessages,
+  Settled: { outcome: SignUpEmailDetailedOutcome }
 })
 export const SignUpEvent = UiSchema.TaggedEnum({ Accepted: {} })
 
@@ -45,23 +56,48 @@ const controls = [
   ]
 ] as const
 
-export const SignUp = Html.component({
-  name: "SignUp",
-  props: Schema.Struct({
-    signInHref: Schema.optional(Schema.NullOr(Schema.String))
-  }),
-  model: Schema.Struct({
-    status: Schema.Literals(["idle", "pending", "failed", "accepted"]),
-    visible: Schema.Boolean,
-    passwordIssue: Schema.optional(Schema.String)
-  }),
-  message: SignUpMessage,
-  events: SignUpEvent,
-  restore: false
-}).make({
-  init: ($) => $.set({ status: "idle", visible: false }),
-  update: {
-    Submitted: ($, { name, email, username, password }) => {
+type Submission = Omit<
+  Extract<typeof SignUpMessage.Type, { _tag: "Submitted" }>,
+  "_tag"
+>
+
+const props = Schema.Struct({
+  signInHref: Schema.optional(Schema.NullOr(Schema.String))
+})
+const model = Schema.Struct({
+  status: Schema.Literals(["idle", "pending", "failed", "accepted"]),
+  visible: Schema.Boolean,
+  passwordIssue: Schema.optional(Schema.String)
+})
+const signUpDefinition = <Msg>(message: Schema.Codec<Msg>) =>
+  Html.component({
+    name: "SignUp",
+    props,
+    model,
+    message,
+    events: SignUpEvent,
+    restore: false
+  })
+
+type Model = typeof model.Type
+type Props = typeof props.Type
+type Message<Outcome> =
+  | Exclude<typeof SignUpMessage.Type, { _tag: "Settled" }>
+  | { readonly _tag: "Settled"; readonly outcome: Outcome }
+type Event = typeof SignUpEvent.Type
+
+const registrationUpdates =
+  <Outcome extends typeof SignUpEmailDetailedOutcome.Type, R>(
+    submit: (args: Submission) => Command.Command<Message<Outcome>, R>,
+    compromisedCopy: string
+  ) =>
+  (
+    $: Component.Step<Model, Message<Outcome>, Event>,
+    message: Message<Outcome>
+  ) => {
+    const { _tag: tag } = message
+    if (tag === "Submitted") {
+      const { name, email, username, password } = message
       if ($.model.status === "pending" || $.model.status === "accepted")
         return $.model
       const length = Redacted.value(password).length
@@ -76,28 +112,35 @@ export const SignUp = Html.component({
         status: "pending",
         visible: false,
         passwordIssue: undefined
-      }).run(
-        SignUpEmail.make({ name, email, username, password }).pipe(
-          Command.map((outcome) => SignUpMessage.Settled({ outcome }))
-        )
-      )
-    },
-    ToggledPassword: ($) =>
-      $.model.status === "pending" || $.model.status === "accepted"
-        ? $.model
-        : $.evolve({ visible: !$.model.visible }),
-    EditedPassword: ($) =>
-      $.model.passwordIssue === undefined
-        ? $.model
-        : $.evolve({ passwordIssue: undefined }),
-    Settled: ($, { outcome: { _tag: result } }) => {
-      if ($.model.status !== "pending") return $.model
-      return result === "Accepted"
-        ? $.evolve({ status: "accepted" }).emit(SignUpEvent.Accepted())
-        : $.evolve({ status: "failed" })
+      }).run(submit({ name, email, username, password }))
     }
-  },
-  view: (h, { status, visible, passwordIssue }) => {
+    if (tag === "ToggledPassword") {
+      return $.model.status === "pending" || $.model.status === "accepted"
+        ? $.model
+        : $.evolve({ visible: !$.model.visible })
+    }
+    if (tag === "EditedPassword") {
+      return $.model.passwordIssue === undefined
+        ? $.model
+        : $.evolve({ passwordIssue: undefined })
+    }
+    const { _tag: result } = message.outcome
+    if ($.model.status !== "pending") return $.model
+    if (result === "PasswordCompromised") {
+      return $.evolve({ status: "idle", passwordIssue: compromisedCopy })
+    }
+    return result === "Accepted"
+      ? $.evolve({ status: "accepted" }).emit(SignUpEvent.Accepted())
+      : $.evolve({ status: "failed" })
+  }
+
+const presentation = <Outcome>() => ({
+  init: ($: Component.Init<Model, Message<Outcome>, Event, Props>) =>
+    $.set({ status: "idle", visible: false }),
+  view: (
+    h: View.WithTags<Message<Outcome>, Props, Html.Elements>,
+    { status, visible, passwordIssue }: Model
+  ) => {
     const { signInHref } = h.props
     const disabled = status === "pending" || status === "accepted"
     const toggleLabel = visible ? copy.hidePassword : copy.showPassword
@@ -281,6 +324,42 @@ export const SignUp = Html.component({
       )
     )
   }
+})
+
+export const SignUp = signUpDefinition(SignUpMessage).make({
+  ...presentation<typeof SignUpOutcome.Type>(),
+  update: registrationUpdates<typeof SignUpOutcome.Type, SignUpEmail>(
+    (args) =>
+      SignUpEmail.make(args).pipe(
+        Command.map((outcome) => SignUpMessage.Settled({ outcome }))
+      ),
+    copy.passwordCompromised
+  )
+})
+
+/** Bind detailed breach feedback when the application supplies that command. */
+export const signUpFromSettings = Effect.gen(function* () {
+  const settings = yield* AuthSettings
+  const detailed = yield* Effect.serviceOption(SignUpEmailDetailed)
+  if (Option.isNone(detailed))
+    return { mode: "legacy", component: SignUp } as const
+
+  const component = signUpDefinition(DetailedSignUpMessage)
+    .make({
+      ...presentation<typeof SignUpEmailDetailedOutcome.Type>(),
+      update: registrationUpdates<
+        typeof SignUpEmailDetailedOutcome.Type,
+        SignUpEmailDetailed
+      >(
+        (args) =>
+          SignUpEmailDetailed.make(args).pipe(
+            Command.map((outcome) => DetailedSignUpMessage.Settled({ outcome }))
+          ),
+        settings.localization.auth.passwordCompromised
+      )
+    })
+    .pipe(Component.provide(Layer.succeed(SignUpEmailDetailed, detailed.value)))
+  return { mode: "detailed", component } as const
 })
 
 // Match the existing installed Nova Sign In primitives.

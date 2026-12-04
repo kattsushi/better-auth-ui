@@ -6,6 +6,7 @@ import {
   sendVerificationOtpLayer,
   sessionStatusLayer,
   signOutLayer,
+  signUpEmailDetailedLayer,
   signUpEmailLayer,
   verifyEmailOtpLayer
 } from "@better-auth-ui/effect-ui"
@@ -23,7 +24,7 @@ import { Auth, authViewLayer } from "./components/auth/auth"
 import { AuthRedirect } from "./components/auth/auth-redirect"
 import { PasswordRecoveryOtp } from "./components/auth/password-recovery-otp"
 import { SignOut } from "./components/auth/sign-out"
-import { SignUp } from "./components/auth/sign-up"
+import { signUpFromSettings } from "./components/auth/sign-up"
 import { VerifyEmailLink } from "./components/auth/verify-email-link"
 import { VerifyEmailOtp } from "./components/auth/verify-email-otp"
 import { UserIdentity } from "./components/user/user-avatar"
@@ -195,17 +196,29 @@ function start() {
     document.title = "Sign Up · EffectCN Example"
     root.className = "grid min-h-svh place-items-center px-4"
     const registration = createAuthClient({ plugins: [usernameClient()] })
-    const app = BrowserHost.mount(
-      SignUp,
-      { signInHref: "/auth/sign-in" },
-      root,
-      {
+    const registrationSettings = AuthSettings.layer({
+      authClient: registration
+    })
+    const registrationLayer = Layer.mergeAll(
+      registrationSettings,
+      signUpEmailLayer(registration),
+      signUpEmailDetailedLayer(registration)
+    )
+    const app = Effect.gen(function* () {
+      const registrationView = yield* signUpFromSettings
+      const props = { signInHref: signInPath }
+      const options = {
         onEmit: () => {
-          window.location.assign("/settings/account")
+          window.location.assign(accountPath)
         }
       }
-    ).pipe(Layer.provide(signUpEmailLayer(registration)))
-    Effect.runFork(Layer.launch(app))
+      const view =
+        registrationView.mode === "detailed"
+          ? BrowserHost.mount(registrationView.component, props, root, options)
+          : BrowserHost.mount(registrationView.component, props, root, options)
+      yield* Layer.launch(view)
+    }).pipe(Effect.provide(registrationLayer))
+    Effect.runFork(app)
     return
   }
   const authSettings = AuthSettings.layer({ authClient: client })
