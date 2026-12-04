@@ -8,7 +8,7 @@ const strongDraft = "Qxmzpt91!k#R"
 const weakDraft = "aaaaaaaa"
 
 it.each([
-  { path: "/auth/sign-up", alert: "Could not confirm sign-up." },
+  { path: "/auth/sign-up", alert: copy.passwordCompromised },
   { path: "/auth/sign-up?t11=direct", alert: copy.passwordCompromised }
 ])(
   "$path scores drafts locally and still submits a policy-valid weak password",

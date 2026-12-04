@@ -18,9 +18,15 @@ it.each([
     field: false
   },
   {
-    name: "routed legacy exact code",
+    name: "routed exact code",
     path: "/auth/sign-up",
     code: exactCode,
+    field: true
+  },
+  {
+    name: "routed near-miss code",
+    path: "/auth/sign-up",
+    code: `${exactCode}_OTHER`,
     field: false
   }
 ])(
@@ -78,10 +84,30 @@ it.each([
         await submit.click()
 
         const alert = form.getByRole("alert")
-        expect(await alert.textContent()).toBe(
-          field ? localization.auth.passwordCompromised : genericCopy
-        )
-        expect(await alert.count()).toBe(1)
+        const closeToast = page.getByRole("button", {
+          name: "Close",
+          exact: true
+        })
+        if (path !== directPath && !field) {
+          await closeToast.waitFor({ state: "visible", timeout: 3000 })
+          expect(await closeToast.count()).toBe(1)
+          expect(
+            await page.getByText(genericCopy, { exact: true }).count()
+          ).toBe(1)
+          expect(await alert.count()).toBe(0)
+          expect(
+            await closeToast.evaluate((node) => document.activeElement !== node)
+          ).toBe(true)
+          await closeToast.click()
+          await closeToast.waitFor({ state: "hidden" })
+        } else {
+          await alert.waitFor({ state: "visible", timeout: 3000 })
+          expect(await alert.textContent()).toBe(
+            field ? localization.auth.passwordCompromised : genericCopy
+          )
+          expect(await alert.count()).toBe(1)
+          expect(await closeToast.count()).toBe(0)
+        }
         expect(await password.getAttribute("aria-invalid")).toBe(
           field ? "true" : null
         )

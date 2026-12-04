@@ -1,7 +1,7 @@
 import {
   signInEmailLayer,
   signInUsernameLayer,
-  signUpEmailLayer
+  signUpEmailDetailedLayer
 } from "@better-auth-ui/effect-ui"
 import { Head, Route, Router, UiSchema } from "effect/ui"
 import { BrowserHost, BrowserRouter, Html } from "effect/ui/html"
@@ -10,7 +10,6 @@ import { usernameClient } from "better-auth/client/plugins"
 import { Effect, Layer, Option, Schema } from "effect"
 import { redirectAfterSignIn } from "./auth-redirect"
 import { SignInWithUsername } from "./components/auth/sign-in"
-import { SignUp } from "./components/auth/sign-up"
 import { UserButton } from "./components/user/user-button"
 import type { mountUserMenus } from "./example-user-menu"
 import {
@@ -19,6 +18,7 @@ import {
   publicSignInPath as signInPath,
   publicSignUpPath as signUpPath
 } from "./public-navigation-meta"
+import { RoutedSignUp } from "./routed-sign-up"
 
 const PublicRoute = Route.union({
   Home: Route.make("/"),
@@ -106,8 +106,8 @@ const PublicPage = Html.component({
         onEmit: { SignedIn: () => Message.SignedIn() }
       })
     }
-    return SignUp(h, {
-      props: { signInHref: signInPath, exampleLayout: true },
+    return RoutedSignUp(h, {
+      props: { signInHref: signInPath },
       onEmit: { Accepted: () => Message.AcceptedSignUp() }
     })
   }
@@ -159,7 +159,7 @@ export function mountPublicNavigation(
           BrowserRouter.layer({ routes: publicRoutes }),
           signInEmailLayer(client),
           signInUsernameLayer(client),
-          signUpEmailLayer(client)
+          signUpEmailDetailedLayer(client)
         )
       ),
       Effect.scoped

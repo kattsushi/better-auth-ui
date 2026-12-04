@@ -61,6 +61,13 @@ const DetailedEmailSignUpMessage = UiSchema.TaggedEnum({
   Settled: { outcome: SignUpEmailDetailedOutcome }
 })
 export const SignUpEvent = UiSchema.TaggedEnum({ Accepted: {} })
+export const RoutedSignUpEvent = UiSchema.TaggedEnum({
+  Accepted: {},
+  AttemptStarted: {},
+  Unconfirmed: {}
+})
+
+export const signUpUnconfirmedCopy = "Could not confirm sign-up."
 
 const copy = localization.auth
 const minPasswordLength = 8
@@ -114,18 +121,24 @@ type Message<Fields, Outcome> =
       { _tag: "ToggledPassword" | "EditedPassword" }
     >
   | { readonly _tag: "Settled"; readonly outcome: Outcome }
-type Event = typeof SignUpEvent.Type
+const acceptedOnly = { accepted: SignUpEvent.Accepted() }
 
 const registrationUpdates =
   <
     Fields extends EmailSubmission,
     Outcome extends typeof SignUpEmailDetailedOutcome.Type,
-    R
+    R,
+    Event
   >(
     submit: (
       message: Submitted<Fields>
     ) => Command.Command<Message<Fields, Outcome>, R>,
-    compromisedCopy: string
+    compromisedCopy: string,
+    events: {
+      accepted: Event
+      attemptStarted?: Event
+      unconfirmed?: Event
+    }
   ) =>
   (
     $: Component.Step<Model, Message<Fields, Outcome>, Event>,
@@ -136,19 +149,22 @@ const registrationUpdates =
       const { password } = message
       if ($.model.status === "pending" || $.model.status === "accepted")
         return $.model
+      const step = events.attemptStarted ? $.emit(events.attemptStarted) : $
       const length = Redacted.value(password).length
       if (length < minPasswordLength || length > maxPasswordLength) {
         const passwordIssue =
           length < minPasswordLength
             ? copy.tooShort.replace("{{min}}", String(minPasswordLength))
             : copy.tooLong.replace("{{max}}", String(maxPasswordLength))
-        return $.evolve({ status: "idle", passwordIssue })
+        return step.evolve({ status: "idle", passwordIssue })
       }
-      return $.evolve({
-        status: "pending",
-        visible: false,
-        passwordIssue: undefined
-      }).run(submit(message))
+      return step
+        .evolve({
+          status: "pending",
+          visible: false,
+          passwordIssue: undefined
+        })
+        .run(submit(message))
     }
     if (tag === "ToggledPassword") {
       return $.model.status === "pending" || $.model.status === "accepted"
@@ -165,12 +181,15 @@ const registrationUpdates =
     if (result === "PasswordCompromised") {
       return $.evolve({ status: "idle", passwordIssue: compromisedCopy })
     }
+    if (result === "Unconfirmed" && events.unconfirmed) {
+      return $.evolve({ status: "idle" }).emit(events.unconfirmed)
+    }
     return result === "Accepted"
-      ? $.evolve({ status: "accepted" }).emit(SignUpEvent.Accepted())
+      ? $.evolve({ status: "accepted" }).emit(events.accepted)
       : $.evolve({ status: "failed" })
   }
 
-const presentation = <Fields extends EmailSubmission, Outcome>(
+const presentation = <Fields extends EmailSubmission, Outcome, Event>(
   meterCopy: PasswordStrengthCopy | undefined,
   formControls: readonly (typeof controls)[number][],
   submitted: (fields: Readonly<Record<string, string>>) => Submitted<Fields>
@@ -393,7 +412,7 @@ const presentation = <Fields extends EmailSubmission, Outcome>(
               h.p
                 .attr("role", "alert")
                 .class("text-sm text-destructive")
-                .children("Could not confirm sign-up."),
+                .children(signUpUnconfirmedCopy),
             exampleLayout
               ? h.div
                   .class("flex flex-col gap-3")
@@ -459,13 +478,15 @@ const emailControls = controls.filter(([name]) => name !== "username")
 const emailPresentation = <Outcome>(
   meterCopy: PasswordStrengthCopy | undefined
 ) =>
-  presentation<EmailSubmission, Outcome>(meterCopy, emailControls, (fields) =>
-    EmailSignUpMessage.Submitted(readEmailFields(fields))
+  presentation<EmailSubmission, Outcome, typeof SignUpEvent.Type>(
+    meterCopy,
+    emailControls,
+    (fields) => EmailSignUpMessage.Submitted(readEmailFields(fields))
   )
-const usernamePresentation = <Outcome>(
+const usernamePresentation = <Outcome, Event = typeof SignUpEvent.Type>(
   meterCopy: PasswordStrengthCopy | undefined
 ) =>
-  presentation<Submission, Outcome>(meterCopy, controls, (fields) => {
+  presentation<Submission, Outcome, Event>(meterCopy, controls, (fields) => {
     const { name, email, password } = readEmailFields(fields)
     return SignUpMessage.Submitted({
       name,
@@ -481,17 +502,54 @@ const makeLegacySignUp = (meterCopy: PasswordStrengthCopy | undefined) =>
     update: registrationUpdates<
       Submission,
       typeof SignUpOutcome.Type,
-      SignUpEmail
+      SignUpEmail,
+      typeof SignUpEvent.Type
     >(
       ({ name, email, username, password }) =>
         SignUpEmail.make({ name, email, username, password }).pipe(
           Command.map((outcome) => SignUpMessage.Settled({ outcome }))
         ),
-      copy.passwordCompromised
+      copy.passwordCompromised,
+      acceptedOnly
     )
   })
 
 export const SignUp = makeLegacySignUp(copy)
+
+const submitDetailedUsername = ({
+  name,
+  email,
+  username,
+  password
+}: Submission) =>
+  SignUpEmailDetailed.make({ name, email, username, password }).pipe(
+    Command.map((outcome) => DetailedSignUpMessage.Settled({ outcome }))
+  )
+
+/** The example route opts into sanitized lifecycle events, not transport details. */
+export const RoutedUsernameSignUp = Html.component({
+  name: "RoutedUsernameSignUp",
+  props,
+  model,
+  message: DetailedSignUpMessage,
+  events: RoutedSignUpEvent,
+  restore: false
+}).make({
+  ...usernamePresentation<
+    typeof SignUpEmailDetailedOutcome.Type,
+    typeof RoutedSignUpEvent.Type
+  >(copy),
+  update: registrationUpdates<
+    Submission,
+    typeof SignUpEmailDetailedOutcome.Type,
+    SignUpEmailDetailed,
+    typeof RoutedSignUpEvent.Type
+  >(submitDetailedUsername, copy.passwordCompromised, {
+    accepted: RoutedSignUpEvent.Accepted(),
+    attemptStarted: RoutedSignUpEvent.AttemptStarted(),
+    unconfirmed: RoutedSignUpEvent.Unconfirmed()
+  })
+})
 
 const resolvedMeterCopy = (settings: AuthSettings["Service"]) =>
   settings.emailAndPassword?.strengthMeter === false
@@ -514,13 +572,12 @@ export const signUpFromSettings = Effect.gen(function* () {
       update: registrationUpdates<
         Submission,
         typeof SignUpEmailDetailedOutcome.Type,
-        SignUpEmailDetailed
+        SignUpEmailDetailed,
+        typeof SignUpEvent.Type
       >(
-        ({ name, email, username, password }) =>
-          SignUpEmailDetailed.make({ name, email, username, password }).pipe(
-            Command.map((outcome) => DetailedSignUpMessage.Settled({ outcome }))
-          ),
-        settings.localization.auth.passwordCompromised
+        submitDetailedUsername,
+        settings.localization.auth.passwordCompromised,
+        acceptedOnly
       )
     })
     .pipe(Component.provide(Layer.succeed(SignUpEmailDetailed, detailed.value)))
@@ -533,13 +590,15 @@ const makeLegacyEmailSignUp = (meterCopy: PasswordStrengthCopy | undefined) =>
     update: registrationUpdates<
       EmailSubmission,
       typeof SignUpOutcome.Type,
-      SignUpWithEmail
+      SignUpWithEmail,
+      typeof SignUpEvent.Type
     >(
       ({ name, email, password }) =>
         SignUpWithEmail.make({ name, email, password }).pipe(
           Command.map((outcome) => EmailSignUpMessage.Settled({ outcome }))
         ),
-      copy.passwordCompromised
+      copy.passwordCompromised,
+      acceptedOnly
     )
   })
 
@@ -560,7 +619,8 @@ export const signUpWithEmailFromSettings = Effect.gen(function* () {
       update: registrationUpdates<
         EmailSubmission,
         typeof SignUpEmailDetailedOutcome.Type,
-        SignUpWithEmailDetailed
+        SignUpWithEmailDetailed,
+        typeof SignUpEvent.Type
       >(
         ({ name, email, password }) =>
           SignUpWithEmailDetailed.make({ name, email, password }).pipe(
@@ -568,7 +628,8 @@ export const signUpWithEmailFromSettings = Effect.gen(function* () {
               DetailedEmailSignUpMessage.Settled({ outcome })
             )
           ),
-        settings.localization.auth.passwordCompromised
+        settings.localization.auth.passwordCompromised,
+        acceptedOnly
       )
     })
     .pipe(

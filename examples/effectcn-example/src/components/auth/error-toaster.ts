@@ -5,6 +5,12 @@ import { Schema } from "effect"
 
 const ErrorNotice = UiSchema.TaggedEnum({ SignUpRejected: {} })
 
+export const signUpErrorToast = (id: string, title: string) =>
+  ({
+    _tag: "RequestedAdd",
+    toast: { id, title, type: "error", priority: "low" }
+  }) as const
+
 /** Opt-in auth adapter. Mount inside Toaster; only sanitized view signals enter it. */
 export const ErrorToaster = Html.component({
   name: "ErrorToaster",
@@ -17,15 +23,10 @@ export const ErrorToaster = Html.component({
   init: () => null,
   update: {
     SignUpRejected: ($) =>
-      $.send(ToastProvider, {
-        _tag: "RequestedAdd",
-        toast: {
-          id: "auth-sign-up-rejected",
-          title: $.props.signUpRejected,
-          type: "error",
-          priority: "low"
-        }
-      })
+      $.send(
+        ToastProvider,
+        signUpErrorToast("auth-sign-up-rejected", $.props.signUpRejected)
+      )
   },
   parts: () => ({})
 })
