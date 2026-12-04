@@ -19,7 +19,18 @@ const registration = signUpEmailLayer(
 
 Provide `registration` to the component Layer. This SDK reference does not install a registration form.
 
-## Required fields
+## Email-only registration
+
+If your server does not use the Username plugin, use `SignUpWithEmail` with `signUpWithEmailLayer(authClient)`. The command takes only `name`, `email`, and `password`, each wrapped in `Redacted`, and does not send a username. If the component needs localized breach feedback, use `SignUpWithEmailDetailed` with `signUpWithEmailDetailedLayer(authClient)` instead. The two variants use the same result contracts described below and still require a fresh session for the new account before reporting `Accepted`.
+
+```ts
+import { signUpWithEmailLayer } from "@better-auth-ui/effect-ui"
+import { createAuthClient } from "better-auth/client"
+
+const registration = signUpWithEmailLayer(createAuthClient())
+```
+
+## Required fields for Username registration
 
 | Field | Value |
 | --- | --- |

@@ -30,6 +30,22 @@ export class SignUpEmailDetailed extends Command.Service<SignUpEmailDetailed>()(
   { args: signUpInput.fields, success: SignUpEmailDetailedOutcome }
 ) {}
 
+const signUpWithEmailInput = Schema.Struct({
+  name: Schema.Redacted(Schema.String),
+  email: Schema.Redacted(Schema.String),
+  password: Schema.Redacted(Schema.String)
+})
+
+export class SignUpWithEmail extends Command.Service<SignUpWithEmail>()(
+  "auth/SignUpWithEmail",
+  { args: signUpWithEmailInput.fields, success: SignUpOutcome }
+) {}
+
+export class SignUpWithEmailDetailed extends Command.Service<SignUpWithEmailDetailed>()(
+  "auth/SignUpWithEmailDetailed",
+  { args: signUpWithEmailInput.fields, success: SignUpEmailDetailedOutcome }
+) {}
+
 type Reply<Data> = Promise<{ data: Data | null; error: unknown }>
 
 function requestOptions(signal: AbortSignal) {
@@ -56,15 +72,14 @@ function requestOptions(signal: AbortSignal) {
 
 type User = { id?: unknown }
 
-type SignUpClient = {
+type EmailFields = { name: string; email: string; password: string }
+type UsernameFields = EmailFields & { username: string }
+
+type SignUpClient<Fields> = {
   signUp: {
-    email(options: {
-      name: string
-      email: string
-      username: string
-      password: string
-      fetchOptions: ReturnType<typeof requestOptions>
-    }): Reply<{ user?: User | null; token?: unknown }>
+    email(
+      options: Fields & { fetchOptions: ReturnType<typeof requestOptions> }
+    ): Reply<{ user?: User | null; token?: unknown }>
   }
   getSession(options: {
     query: { disableCookieCache: true; disableRefresh: true }
@@ -72,57 +87,88 @@ type SignUpClient = {
   }): Reply<{ session?: { userId?: unknown } | null; user?: User | null }>
 }
 
-/** Register through Better Auth and confirm the newly created user's session. */
+/** Register through Better Auth with the Username plugin. */
 export function signUpEmailLayer(
-  client: SignUpClient
+  client: SignUpClient<UsernameFields>
 ): Layer.Layer<SignUpEmail> {
   return SignUpEmail.toLayer((args) =>
-    register(client, args, false).pipe(
-      Effect.map((outcome): typeof SignUpOutcome.Type => {
-        const { _tag: tag } = outcome
-        return tag === "PasswordCompromised" ? { _tag: "Unconfirmed" } : outcome
-      })
+    register(client, () => readUsernameFields(args), false).pipe(
+      Effect.map(withoutCompromise)
     )
   )
 }
 
 /** Register with the same Username transport and opt in to breach feedback. */
 export function signUpEmailDetailedLayer(
-  client: SignUpClient
+  client: SignUpClient<UsernameFields>
 ): Layer.Layer<SignUpEmailDetailed> {
-  return SignUpEmailDetailed.toLayer((args) => register(client, args, true))
+  return SignUpEmailDetailed.toLayer((args) =>
+    register(client, () => readUsernameFields(args), true)
+  )
 }
 
-function register(
-  client: SignUpClient,
-  args: typeof signUpInput.Type,
+/** Register through vanilla Better Auth and confirm the new user's session. */
+export function signUpWithEmailLayer(
+  client: SignUpClient<EmailFields>
+): Layer.Layer<SignUpWithEmail> {
+  return SignUpWithEmail.toLayer((args) =>
+    register(client, () => readEmailFields(args), false).pipe(
+      Effect.map(withoutCompromise)
+    )
+  )
+}
+
+/** Register without the Username plugin and opt in to breach feedback. */
+export function signUpWithEmailDetailedLayer(
+  client: SignUpClient<EmailFields>
+): Layer.Layer<SignUpWithEmailDetailed> {
+  return SignUpWithEmailDetailed.toLayer((args) =>
+    register(client, () => readEmailFields(args), true)
+  )
+}
+
+function withoutCompromise(
+  outcome: typeof SignUpEmailDetailedOutcome.Type
+): typeof SignUpOutcome.Type {
+  const { _tag: tag } = outcome
+  return tag === "PasswordCompromised" ? { _tag: "Unconfirmed" } : outcome
+}
+
+function readEmailFields(
+  args: typeof signUpWithEmailInput.Type
+): EmailFields | null {
+  const name = Redacted.value(args.name)
+  const email = Redacted.value(args.email).trim().toLowerCase()
+  const password = Redacted.value(args.password)
+  if (!name.trim() || !email || password.length < 8 || password.length > 128) {
+    return null
+  }
+  return { name, email, password }
+}
+
+function readUsernameFields(
+  args: typeof signUpInput.Type
+): UsernameFields | null {
+  const fields = readEmailFields(args)
+  const username = Redacted.value(args.username)
+  if (!fields || !username.trim()) return null
+  const { name, email, password } = fields
+  return { name, email, username, password }
+}
+
+function register<Fields>(
+  client: SignUpClient<Fields>,
+  readFields: () => Fields | null,
   reportCompromise: boolean
 ) {
   return Effect.tryPromise(
     async (signal): Promise<typeof SignUpEmailDetailedOutcome.Type> => {
-      const name = Redacted.value(args.name)
-      const email = Redacted.value(args.email).trim().toLowerCase()
-      const username = Redacted.value(args.username)
-      const password = Redacted.value(args.password)
-      if (
-        !name.trim() ||
-        !email ||
-        !username.trim() ||
-        password.length < 8 ||
-        password.length > 128
-      ) {
-        return { _tag: "Rejected" }
-      }
+      const fields = readFields()
+      if (!fields) return { _tag: "Rejected" }
 
       signal.throwIfAborted()
       const fetchOptions = requestOptions(signal)
-      const signup = await client.signUp.email({
-        name,
-        email,
-        username,
-        password,
-        fetchOptions
-      })
+      const signup = await client.signUp.email({ ...fields, fetchOptions })
       signal.throwIfAborted()
       const writeError = signup.error
       if (

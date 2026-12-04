@@ -42,8 +42,12 @@ export {
   SignUpEmailDetailed,
   SignUpEmailDetailedOutcome,
   SignUpOutcome,
+  SignUpWithEmail,
+  SignUpWithEmailDetailed,
   signUpEmailDetailedLayer,
-  signUpEmailLayer
+  signUpEmailLayer,
+  signUpWithEmailDetailedLayer,
+  signUpWithEmailLayer
 } from "./sign-up-email"
 
 export {
