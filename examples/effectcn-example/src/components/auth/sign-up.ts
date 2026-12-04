@@ -494,9 +494,9 @@ const makeLegacySignUp = (meterCopy: PasswordStrengthCopy | undefined) =>
 export const SignUp = makeLegacySignUp(copy)
 
 const resolvedMeterCopy = (settings: AuthSettings["Service"]) =>
-  settings.emailAndPassword.strengthMeter
-    ? settings.localization.auth
-    : undefined
+  settings.emailAndPassword?.strengthMeter === false
+    ? undefined
+    : settings.localization.auth
 
 /** Bind detailed breach feedback when the application supplies that command. */
 export const signUpFromSettings = Effect.gen(function* () {

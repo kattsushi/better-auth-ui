@@ -38,7 +38,7 @@ export type AuthLayerOptions = Pick<
 type AuthSettingsValue = Readonly<
   Pick<AuthConfig, "authClient" | "locale" | "localization">
 > & {
-  readonly emailAndPassword: { readonly strengthMeter: boolean }
+  readonly emailAndPassword?: { readonly strengthMeter: boolean }
   readonly plugins: readonly AuthPluginBase[]
   readonly additionalFields: readonly AdditionalField[]
 }

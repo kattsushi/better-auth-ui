@@ -39,6 +39,38 @@ const meterMount = (title = passwordStrength, weak = passwordWeak) =>
     minLength: 8
   })
 
+it("renders the meter for a direct AuthSettings provider with the original service shape", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const {
+          authClient,
+          locale,
+          localization: resolvedCopy,
+          plugins,
+          additionalFields
+        } = yield* AuthSettings.pipe(
+          Effect.provide(AuthSettings.layer({ authClient: createAuthClient() }))
+        )
+        const previousSettings = Layer.succeed(AuthSettings, {
+          authClient,
+          locale,
+          localization: resolvedCopy,
+          plugins,
+          additionalFields
+        })
+        const registration = yield* signUpFromSettings.pipe(
+          Effect.provide(previousSettings)
+        )
+        expect(registration.mode).toBe("legacy")
+        if (registration.mode !== "legacy") return
+        const scene = yield* HtmlScene.make(registration.component, {})
+        scene.expect(meter).toHaveAttribute("hidden", "")
+        scene.expectMount(meter, meterMount()).expectExact()
+      })
+    )
+  ))
+
 it.each(["legacy", "detailed"] as const)(
   "uses the root meter setting in %s mode",
   (mode) =>
