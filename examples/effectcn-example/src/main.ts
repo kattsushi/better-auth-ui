@@ -43,7 +43,6 @@ import {
   readVerifyEmailLinkStatus,
   verifyEmailLinkPath
 } from "./verify-email-link-route"
-import "./styles.css"
 import "./components/auth/sign-in.css"
 
 const signInPath = "/auth/sign-in"
