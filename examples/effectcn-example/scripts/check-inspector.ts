@@ -159,10 +159,7 @@ try {
     }
   })()
   assert.equal((await response).status(), 401)
-  await page
-    .getByRole("alert")
-    .getByText("Invalid username, email, or password")
-    .waitFor()
+  await page.getByRole("alert").getByText("Invalid email or password").waitFor()
   const after = await waitForStatus("idle")
   const entries = await call("list_entries", {
     session,

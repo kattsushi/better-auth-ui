@@ -99,14 +99,30 @@ it.each(["routed", "direct"] as const)(
         )
         await page.getByRole("button", { name: "Sign In", exact: true }).click()
         expect((await rejected).status()).toBe(401)
-        await page
-          .getByRole("alert")
-          .getByText("Invalid username, email, or password", { exact: true })
-          .waitFor()
+        const rejection = page.getByRole("alert")
+        await rejection.waitFor()
+        expect
+          .soft(await rejection.textContent())
+          .toBe("Invalid email or password")
         expect(page.url()).toBe(signIn)
         expect(
           (await page.request.get(account, { maxRedirects: 0 })).status()
         ).toBe(303)
+        await email.fill("fixture.account")
+        const usernameRejected = page.waitForResponse((response) =>
+          response.url().endsWith("/api/auth/sign-in/username")
+        )
+        await submit.click()
+        expect((await usernameRejected).status()).toBe(401)
+        await rejection.waitFor()
+        expect
+          .soft(await rejection.textContent())
+          .toBe("Invalid username or password")
+        expect(page.url()).toBe(signIn)
+        expect(
+          (await page.request.get(account, { maxRedirects: 0 })).status()
+        ).toBe(303)
+        await email.fill(fixture.email)
         await password.fill(fixture.password)
         await page.getByRole("button", { name: "Sign In", exact: true }).click()
         await page.waitForURL(account)
@@ -122,6 +138,7 @@ it.each(["routed", "direct"] as const)(
         expect(inspectorActivity).toEqual([])
         expect(posts).toEqual([
           "/api/auth/sign-in/email",
+          "/api/auth/sign-in/username",
           "/api/auth/sign-in/email"
         ])
         const freshPage = await browser.newPage()

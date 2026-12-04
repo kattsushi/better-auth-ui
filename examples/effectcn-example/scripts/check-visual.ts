@@ -142,12 +142,7 @@ try {
           await snap("pending")
           release.resolve(undefined)
           await page
-            .getByText(
-              app === "react"
-                ? "Invalid email or password"
-                : "Invalid username, email, or password",
-              { exact: true }
-            )
+            .getByText("Invalid email or password", { exact: true })
             .waitFor()
           await snap("error")
         } finally {

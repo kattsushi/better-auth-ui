@@ -23,6 +23,11 @@ import {
 import { InputGroup } from "#ui/input"
 import { Separator } from "#ui/separator"
 
+const SignInViewFailure = Schema.Union([
+  SignInFailure,
+  Schema.Literal("usernameCredentials")
+])
+
 export const SignInMessage = UiSchema.TaggedEnum({
   Submitted: {
     email: Schema.Redacted(Schema.String),
@@ -35,7 +40,7 @@ export const SignInMessage = UiSchema.TaggedEnum({
   ToggledRememberMe: { checked: Schema.Boolean },
   RequestedPasswordFocus: {},
   SettledPasswordFocus: {},
-  Rejected: { reason: SignInFailure },
+  Rejected: { reason: SignInViewFailure },
   Accepted: {}
 })
 
@@ -52,9 +57,10 @@ export const SignInEvent = UiSchema.TaggedEnum({ SignedIn: {} })
 const copy = localization.auth
 const errors = {
   credentials: "Invalid email or password",
+  usernameCredentials: "Invalid username or password",
   rateLimited: localization.errors.rateLimited,
   unavailable: localization.errors.generic
-} satisfies Record<typeof SignInFailure.Type, string>
+} satisfies Record<typeof SignInViewFailure.Type, string>
 
 const passwordInput = Html.ref("SignInPassword", "input")
 const minLength = 8
@@ -84,11 +90,15 @@ type SignInCompletion = ReturnType<
 >
 
 function signInCompletion(
-  outcome: typeof SignInOutcome.Type
+  outcome: typeof SignInOutcome.Type,
+  credentialFailure: "credentials" | "usernameCredentials" = "credentials"
 ): SignInCompletion {
   return Match.valueTags(outcome, {
     Accepted: () => SignInMessage.Accepted(),
-    Rejected: ({ reason }) => SignInMessage.Rejected({ reason })
+    Rejected: ({ reason }) =>
+      SignInMessage.Rejected({
+        reason: reason === "credentials" ? credentialFailure : reason
+      })
   })
 }
 
@@ -113,7 +123,7 @@ const SignInModel = Schema.Struct({
   remembered: Schema.Boolean,
   emailError: Schema.optional(Schema.String),
   passwordError: Schema.optional(Schema.String),
-  error: Schema.optional(SignInFailure)
+  error: Schema.optional(SignInViewFailure)
 })
 
 const SignInDefinition = Html.component({
@@ -572,11 +582,7 @@ const presentation = {
                       h.div
                         .attr("role", "alert")
                         .class(errorClass)
-                        .children(
-                          usernameCopy && model.error === "credentials"
-                            ? "Invalid username, email, or password"
-                            : errors[model.error]
-                        ),
+                        .children(errors[model.error]),
                     Button(h, { props: { type: "submit", disabled } })
                       .attrs({
                         "data-slot": "button",
@@ -728,7 +734,9 @@ export const SignInWithUsername = createSignIn<SignInEmail | SignInUsername>(
           Command.map((outcome) => signInCompletion(outcome))
         )
       : SignInUsername.make({ username: email, password, rememberMe }).pipe(
-          Command.map((outcome) => signInCompletion(outcome))
+          Command.map((outcome) =>
+            signInCompletion(outcome, "usernameCredentials")
+          )
         ),
   usernameLocalization
 )
